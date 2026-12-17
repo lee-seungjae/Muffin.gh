@@ -5588,10 +5588,6 @@ Daha sonra düzenlenen veya kaydedilmemiş değişiklikler içeren dosyalar atla
         <translation>Tek satır sonunda satır kır</translation>
     </message>
     <message>
-        <source>Preserve single line breaks on GitHub when saving Markdown</source>
-        <translation>Markdown dosyasını kaydederken tek satır sonlarını GitHub için koru</translation>
-    </message>
-    <message>
         <location filename="../src/app/PrefsMarkdownPage.cpp" line="265"/>
         <source>Render a single line break as a new line. Turn off for strict CommonMark, which joins soft-wrapped lines into one paragraph.</source>
         <translation>Her tek satır sonunu yeni bir satır olarak göster. Yumuşak kaydırılan satırları tek paragrafta birleştiren katı CommonMark için kapatın.</translation>

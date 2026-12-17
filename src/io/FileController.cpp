@@ -5,9 +5,6 @@
 #include "diagnostics/OpenPerformance.h"
 #include "io/AtomicWrite.h"
 
-#include <algorithm>
-#include <utility>
-
 #include <QFile>
 #include <QDir>
 #include <QSettings>
@@ -24,61 +21,6 @@
 #include <unicode/ucsdet.h>
 
 namespace {
-
-// Only parsed paragraph soft breaks are eligible. Source coordinates inside
-// nested containers are relative to the enclosing top-level block.
-void collectBreaks(const muffin::MarkdownNode& block, QVector<qsizetype>& offsets) {
-  using namespace muffin;
-  if (block.type() == BlockType::Paragraph) {
-    const auto base = block.inlineAbsoluteDelta();
-    auto visit = [&](auto&& self, const QVector<InlineNode>& nodes) -> void {
-      for (const auto& node : nodes) {
-        if (node.type() == InlineType::SoftBreak && node.sourceRange().isValid())
-          offsets.append(base + node.sourceStart());
-        if (!node.children().isEmpty())
-          self(self, node.children());
-      }
-    };
-    visit(visit, block.inlines());
-  }
-  for (const auto& child : block.children())
-    collectBreaks(*child, offsets);
-}
-
-QString textForSave(const muffin::DocumentSession& session, const QString& path) {
-  const QString text = session.markdownText().toString();
-  const auto suffix = QFileInfo(path).suffix().toLower();
-  if (suffix != QStringLiteral("md") && suffix != QStringLiteral("markdown") && suffix != QStringLiteral("mdown"))
-    return text;
-  const QSettings settings;
-  if (!settings.value(QStringLiteral("markdown/breakOnSingleNewline"), true).toBool() ||
-      !settings.value(QStringLiteral("markdown/githubLineBreaks"), true).toBool())
-    return text;
-
-  QVector<qsizetype> offsets;
-  collectBreaks(session.document().root(), offsets);
-  if (offsets.isEmpty())
-    return text;
-  // Footnote definitions can appear out of source order. Copy spans once
-  // instead of repeatedly shifting the remainder of a large document.
-  std::sort(offsets.begin(), offsets.end());
-  QString result;
-  result.reserve(text.size() + 2 * offsets.size());
-  qsizetype copied = 0;
-  for (const auto pos : std::as_const(offsets)) {
-    if (pos <= copied || pos >= text.size() || text.at(pos) != u'\n')
-      continue;
-    const auto before = QStringView(text).left(pos);
-    if (before.endsWith(u"  ") || before.endsWith(u"<br>", Qt::CaseInsensitive) ||
-        before.endsWith(u"<br/>", Qt::CaseInsensitive) || before.endsWith(u"<br />", Qt::CaseInsensitive))
-      continue;
-    result += before.mid(copied);
-    result += before.endsWith(u' ') ? u" " : u"  ";
-    copied = pos;
-  }
-  result += QStringView(text).mid(copied);
-  return result;
-}
 
 bool decodeWithIcu(const QByteArray& raw, const QString& encodingName, QString* out) {
   if (!muffin::initializeIcuData())
@@ -481,7 +423,7 @@ muffin::SaveOutcome muffin::FileController::save(DocumentSession& session, QWidg
   }
   DocumentSession::SelfWriteGuard guard(session); // absorb our own commit's fileChanged signal
   QString normalizedText;
-  if (!writeTextFile(session.filePath(), textForSave(session, session.filePath()), session.fileFormat(), &normalizedText,
+  if (!writeTextFile(session.filePath(), session.markdownText().toString(), session.fileFormat(), &normalizedText,
                      parent)) {
     return SaveOutcome::Failed;
   }
@@ -547,7 +489,7 @@ muffin::SaveOutcome muffin::FileController::saveAs(DocumentSession& session, QWi
   }
   DocumentSession::SelfWriteGuard guard(session);
   QString normalizedText;
-  if (!writeTextFile(path, textForSave(session, path), format, &normalizedText, parent)) {
+  if (!writeTextFile(path, session.markdownText().toString(), format, &normalizedText, parent)) {
     return SaveOutcome::Failed;
   }
   // The previous path's draft (if any) is now obsolete: the content lives at `path`.

@@ -5622,10 +5622,6 @@ Files edited afterward or containing unsaved changes will be skipped.</source>
         <translation>单个换行符换行</translation>
     </message>
     <message>
-        <source>Preserve single line breaks on GitHub when saving Markdown</source>
-        <translation>保存 Markdown 时保留单个换行符在 GitHub 上的换行效果</translation>
-    </message>
-    <message>
         <location filename="../src/app/PrefsMarkdownPage.cpp" line="265"/>
         <source>Render a single line break as a new line. Turn off for strict CommonMark, which joins soft-wrapped lines into one paragraph.</source>
         <translation>将单个换行符渲染为换行。关闭后使用严格 CommonMark 规则，会将软换行的多行合并为一个段落。</translation>

@@ -5600,10 +5600,6 @@ Files edited afterward or containing unsaved changes will be skipped.</source>
         <translation>単一の改行で折り返す</translation>
     </message>
     <message>
-        <source>Preserve single line breaks on GitHub when saving Markdown</source>
-        <translation>Markdown の保存時に GitHub でも単一の改行を保持する</translation>
-    </message>
-    <message>
         <location filename="../src/app/PrefsMarkdownPage.cpp" line="265"/>
         <source>Render a single line break as a new line. Turn off for strict CommonMark, which joins soft-wrapped lines into one paragraph.</source>
         <translation>単一の改行を改行として表示します。オフにすると厳密な CommonMark となり、ソフトラップされた行が 1 つの段落に結合されます。</translation>

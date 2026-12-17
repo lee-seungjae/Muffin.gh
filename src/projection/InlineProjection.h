@@ -193,7 +193,7 @@ private:
     qreal baseFontSize = 16.0;
     html::HtmlColorPalette htmlPalette;
     SmartPunctRenderOptions smartPunct;
-    // markdown/breakOnSingleNewline (default on): render a single '\n' soft break as a line break
+    // markdown/breakOnSingleNewline (default off): render a single '\n' soft break as a line break
     // instead of joining it into one paragraph line (CommonMark).
     bool breakOnSingleNewline = false;
     TextTransform textTransform = TextTransform::None;

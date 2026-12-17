@@ -118,7 +118,7 @@ void muffin::MainWindow::runExport(ExportRecord record, bool chooseTarget) {
   if (!repeated) {
     if (format >= ExportFormat::Docx && format != ExportFormat::Command)
       record.preset.options.insert("converterPath", PandocRunner::resolvedExecutable());
-    record.preset.options.insert("inputFormat", QSettings().value("markdown/breakOnSingleNewline", true).toBool()
+    record.preset.options.insert("inputFormat", QSettings().value("markdown/breakOnSingleNewline", false).toBool()
                                                     ? "gfm+hard_line_breaks"
                                                     : "gfm");
     const auto name = values.value("theme", "current").toString();

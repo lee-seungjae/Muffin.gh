@@ -951,6 +951,23 @@ bool InputController::handleKeyPress(QKeyEvent* event) {
     return exitActiveLiteralEditor();
   case Qt::Key_Return:
   case Qt::Key_Enter:
+    if (event->modifiers().testFlag(Qt::ShiftModifier) && !hasActiveLiteralEditor() &&
+        !ctx_.selection->cursorPosition().afterBlock) {
+      BlockEditContext context;
+      if (contextResolver().current(context) && context.blockType == BlockType::Paragraph) {
+        const auto offset = context.cursorSourceOffset - context.contentRange.byteStart;
+        const auto& source = context.contentText;
+        // CommonMark discards trailing newlines at paragraph boundaries and
+        // can interpret a new line as a list, heading or other block. Use an
+        // inline break there so the caret stays inside the paragraph.
+        if (ctx_.selection->selection().isCollapsed() && offset > 0 && offset < source.size() &&
+            !source.at(offset - 1).isSpace() && source.at(offset - 1) != u'\\' &&
+            source.at(offset).isLetter() && context.node->parent() &&
+            context.node->parent()->type() == BlockType::Document)
+          return insertText(QStringLiteral("  \n"));
+        return insertText(QStringLiteral("<br>"));
+      }
+    }
     return insertParagraphBreak();
   default: {
     const QString text = printableText(event);

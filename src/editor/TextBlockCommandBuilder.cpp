@@ -207,6 +207,32 @@ TextBlockCommandBuilder::Command TextBlockCommandBuilder::buildTextEdit(const Bl
   command.kind = EditTransaction::Kind::InsertText;
   command.label = QStringLiteral("Insert Text");
 
+  // Remove the syntax of a hard break together with the visible newline.
+  // Restrict this to parsed spans so an example inside inline code is safe.
+  if (operation == Operation::Backspace || operation == Operation::Delete) {
+    for (const auto& span : context.inlineProjection.spans()) {
+      auto start = span.sourceStart;
+      const auto end = span.sourceEnd;
+      if (span.type == InlineType::LineBreak) {
+        if (start >= 2 && QStringView(nextParagraph).mid(start - 2, 2) == u"  ")
+          start -= 2;
+      } else if (span.type != InlineType::HtmlInline || span.kind != InlineSpanKind::OpenMarker ||
+                 !isStandaloneBrTag(nextParagraph.mid(start, end - start))) {
+        continue;
+      }
+      if ((operation == Operation::Backspace && nextOffset == end) ||
+          (operation == Operation::Delete && (nextOffset == start || nextOffset == span.sourceStart))) {
+        command.kind = EditTransaction::Kind::DeleteText;
+        command.label = QStringLiteral("Delete Line Break");
+        command.sourceStart = context.contentRange.byteStart + start;
+        command.removedLength = end - start;
+        command.fallbackSourceOffset = command.sourceStart;
+        command.valid = command.handled = true;
+        return command;
+      }
+    }
+  }
+
   switch (operation) {
   case Operation::InsertText:
     nextParagraph.insert(nextOffset, text);

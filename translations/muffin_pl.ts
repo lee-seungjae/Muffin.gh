@@ -5604,10 +5604,6 @@ Pliki edytowane później lub zawierające niezapisane zmiany zostaną pominięt
         <translation>Łam wiersz przy pojedynczym nowym wierszu</translation>
     </message>
     <message>
-        <source>Preserve single line breaks on GitHub when saving Markdown</source>
-        <translation>Przy zapisie pliku Markdown zachowaj pojedyncze podziały wierszy na GitHubie</translation>
-    </message>
-    <message>
         <location filename="../src/app/PrefsMarkdownPage.cpp" line="265"/>
         <source>Render a single line break as a new line. Turn off for strict CommonMark, which joins soft-wrapped lines into one paragraph.</source>
         <translation>Renderuj pojedynczy nowy wiersz jako przejście do nowej linii. Wyłącz dla ścisłego CommonMark, który łączy linie z miękkim zawijaniem w jeden akapit.</translation>

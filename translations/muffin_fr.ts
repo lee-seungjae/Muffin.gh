@@ -5598,10 +5598,6 @@ Les fichiers modifiés par la suite ou contenant des modifications non enregistr
         <translation>Saut de ligne sur nouvelle ligne simple</translation>
     </message>
     <message>
-        <source>Preserve single line breaks on GitHub when saving Markdown</source>
-        <translation>Conserver les sauts de ligne simples sur GitHub lors de l’enregistrement en Markdown</translation>
-    </message>
-    <message>
         <location filename="../src/app/PrefsMarkdownPage.cpp" line="265"/>
         <source>Render a single line break as a new line. Turn off for strict CommonMark, which joins soft-wrapped lines into one paragraph.</source>
         <translation>Affiche chaque simple passage à la ligne comme un saut de ligne. Désactivez-le pour le CommonMark strict, qui regroupe les lignes à retour mou en un seul paragraphe.</translation>

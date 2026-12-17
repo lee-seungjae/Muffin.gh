@@ -913,12 +913,46 @@ void testEnterOnTrailingHeadingBlockAfterKeepsCaretInEmptyParagraph() {
           "typing after heading BlockAfter enter should not merge into the heading");
 }
 
+void testGitHubParagraphKeys() {
+  DocumentSession session;
+  SelectionController selection;
+  UndoStack undoStack;
+  BrushQueue brushQueue;
+  InputController input;
+  EditorView view;
+  wireInput(input, session, selection, undoStack, brushQueue, &view);
+
+  const auto reset = [&](const QString& text, qsizetype offset) {
+    session.setMarkdownText(text, false);
+    setSourceCursor(selection, blockAt(session, 0), offset, offset);
+  };
+  reset(QStringLiteral("가나"), 1);
+  require(pressKey(input, &view, Qt::Key_Return), "Enter should be handled");
+  require(session.markdownText().toString() == QStringLiteral("가\n\n나"), "Enter must split the paragraph");
+
+  reset(QStringLiteral("가나"), 1);
+  require(pressKey(input, &view, Qt::Key_Return, Qt::ShiftModifier), "Shift+Enter should be handled");
+  require(session.markdownText().toString() == QStringLiteral("가  \n나"), "Expected a Markdown hard break");
+  require(blockAt(session, 0)->inlines().at(1).type() == InlineType::LineBreak, "Expected a parsed hard break");
+  require(input.deleteBackward(), "Backspace should remove the break");
+  require(session.markdownText().toString() == QStringLiteral("가나"), "Hard break left spaces behind");
+
+  reset(QStringLiteral("가"), 1);
+  require(pressKey(input, &view, Qt::Key_Enter, Qt::ShiftModifier), "Keypad Shift+Enter should be handled");
+  require(input.insertText(QStringLiteral("나")), "Typing after a trailing break should work");
+  require(session.markdownText().toString() == QStringLiteral("가<br>나"), "Trailing break must survive typing");
+  setSourceCursor(selection, blockAt(session, 0), 1, 1);
+  require(input.deleteForward(), "Delete should remove the inline break");
+  require(session.markdownText().toString() == QStringLiteral("가나"), "Inline tag must be removed as a unit");
+}
+
 int main(int argc, char** argv) {
   if (qgetenv("QT_QPA_PLATFORM").isEmpty()) {
     qputenv("QT_QPA_PLATFORM", "offscreen");
   }
   QApplication app(argc, argv);
 #define RUN_TEST(test) runTest(#test, test)
+  RUN_TEST(testGitHubParagraphKeys);
   RUN_TEST(testInputEnterAtParagraphEdgesCreatesEditableEmptyParagraph);
   RUN_TEST(testBlockQuoteEnterKeepsInsertedBlankLineInsideQuote);
   RUN_TEST(testBlockQuoteEmptyParagraphEnterOutdentsQuoteLevel);

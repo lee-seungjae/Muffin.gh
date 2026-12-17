@@ -1184,7 +1184,7 @@ void testContinuationPrefixesInsideContainers() {
   }
 }
 
-// markdown/breakOnSingleNewline (default on in the app): a single '\n' soft break normally joins
+// markdown/breakOnSingleNewline (default off in the app): a single '\n' soft break normally joins
 // into the paragraph as a space (CommonMark); the flag renders it as a line break,
 // so pasted "1\n2\n3" shows on separate lines instead of collapsing to one line.
 void testBreakOnSingleNewlineRendersSoftBreak() {

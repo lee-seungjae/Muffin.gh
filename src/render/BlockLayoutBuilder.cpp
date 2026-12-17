@@ -328,7 +328,7 @@ void BlockLayoutBuilder::refreshRenderSettings() {
   QSettings s;
   renderSettingsSignature_.clear();
   QDataStream settingsStream(&renderSettingsSignature_, QIODevice::WriteOnly);
-  breakOnSingleNewline_ = s.value(QStringLiteral("markdown/breakOnSingleNewline"), true).toBool();
+  breakOnSingleNewline_ = s.value(QStringLiteral("markdown/breakOnSingleNewline"), false).toBool();
   codeBlockWrap_ = s.value(QStringLiteral("markdown/codeBlockWrap"), true).toBool();
   showLineNumbers_ = s.value(QStringLiteral("markdown/showLineNumbers"), false).toBool();
   renderEmoji_ = s.value(QStringLiteral("markdown/renderEmoji"), true).toBool();

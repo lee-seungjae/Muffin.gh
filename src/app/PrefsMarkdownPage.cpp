@@ -21,8 +21,7 @@ muffin::PrefsMarkdownPage::PrefsMarkdownPage(QWidget* parent) : PreferencesPage(
 
   strictModeCheck_ = new QCheckBox(syntaxCard);
   breakOnSingleNewlineCheck_ = new QCheckBox(syntaxCard);
-  breakOnSingleNewlineCheck_->setChecked(true);
-  githubLineBreaksCheck_ = new QCheckBox(syntaxCard);
+  breakOnSingleNewlineCheck_->setChecked(false);
 
   auto* headingRow = new QHBoxLayout();
   headingRow->setSpacing(16);
@@ -54,7 +53,6 @@ muffin::PrefsMarkdownPage::PrefsMarkdownPage(QWidget* parent) : PreferencesPage(
   syntaxLayout->addLayout(syntaxHeaderRow);
   syntaxLayout->addWidget(strictModeCheck_);
   syntaxLayout->addWidget(breakOnSingleNewlineCheck_);
-  syntaxLayout->addWidget(githubLineBreaksCheck_);
   syntaxLayout->addSpacing(4);
   syntaxLayout->addLayout(headingRow);
   syntaxLayout->addLayout(ulRow);
@@ -204,8 +202,6 @@ muffin::PrefsMarkdownPage::PrefsMarkdownPage(QWidget* parent) : PreferencesPage(
   // Wire persistence
   wireBoolSetting(strictModeCheck_, QStringLiteral("markdown/strictMode"));
   wireBoolSetting(breakOnSingleNewlineCheck_, QStringLiteral("markdown/breakOnSingleNewline"));
-  wireBoolSetting(githubLineBreaksCheck_, QStringLiteral("markdown/githubLineBreaks"));
-  connect(breakOnSingleNewlineCheck_, &QCheckBox::toggled, githubLineBreaksCheck_, &QWidget::setEnabled);
   wireComboIndexSetting(headingStyleCombo_, QStringLiteral("markdown/headingStyle"));
   wireComboIndexSetting(unorderedListCombo_, QStringLiteral("markdown/unorderedList"));
   wireComboIndexSetting(orderedListCombo_, QStringLiteral("markdown/orderedList"));
@@ -253,7 +249,6 @@ void muffin::PrefsMarkdownPage::retranslateUi() {
   strictModeCheck_->setToolTip(tr("Treat strikethrough and task-list markers as plain text. "
                                   "Configure tables and other extensions under Markdown Extended Syntax."));
   breakOnSingleNewlineCheck_->setText(tr("Break on Single Newline"));
-  githubLineBreaksCheck_->setText(tr("Preserve single line breaks on GitHub when saving Markdown"));
   breakOnSingleNewlineCheck_->setToolTip(
       tr("Render a single line break as a new line. "
          "Turn off for strict CommonMark, which joins soft-wrapped lines into one paragraph."));
@@ -316,9 +311,7 @@ void muffin::PrefsMarkdownPage::retranslateUi() {
 
 void muffin::PrefsMarkdownPage::loadSettings() {
   loadCheck(strictModeCheck_, QStringLiteral("markdown/strictMode"), false);
-  loadCheck(breakOnSingleNewlineCheck_, QStringLiteral("markdown/breakOnSingleNewline"), true);
-  loadCheck(githubLineBreaksCheck_, QStringLiteral("markdown/githubLineBreaks"), true);
-  githubLineBreaksCheck_->setEnabled(breakOnSingleNewlineCheck_->isChecked());
+  loadCheck(breakOnSingleNewlineCheck_, QStringLiteral("markdown/breakOnSingleNewline"), false);
   loadComboIndex(headingStyleCombo_, QStringLiteral("markdown/headingStyle"), 0);
   loadComboIndex(unorderedListCombo_, QStringLiteral("markdown/unorderedList"), 0);
   loadComboIndex(orderedListCombo_, QStringLiteral("markdown/orderedList"), 0);

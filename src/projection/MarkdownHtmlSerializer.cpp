@@ -607,7 +607,7 @@ QString MarkdownHtmlSerializer::serializeSource(QStringView markdown) {
   // autoLink / math / alertBox / table / tasklist / strikethrough stay default-true: export emits
   // what the markdown SAYS, independent of the editor's strict-mode editing preferences.
   MarkdownHtmlOptions htmlOptions;
-  htmlOptions.breakOnSingleNewline = s.value(QStringLiteral("markdown/breakOnSingleNewline"), true).toBool();
+  htmlOptions.breakOnSingleNewline = s.value(QStringLiteral("markdown/breakOnSingleNewline"), false).toBool();
   htmlOptions.renderEmoji = s.value(QStringLiteral("markdown/renderEmoji"), true).toBool();
 
   CmarkGfmParser parser;

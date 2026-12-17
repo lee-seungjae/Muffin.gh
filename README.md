@@ -24,13 +24,13 @@ Muffin is a block-level WYSIWYG Markdown editor built from the ground up in C++ 
 
 ## GitHub line breaks in this fork
 
-**Preferences → Markdown → Preserve single line breaks on GitHub when saving Markdown** is enabled by default.
-When **Break on Single Newline** is on, saving a `.md`, `.markdown`, or `.mdown` file adds two trailing spaces
-where needed to preserve paragraph line breaks on GitHub. This also applies to existing paragraphs and automatic
-saves. Visual wrapping at the window edge does not change the file. Code blocks, tables and blank lines stay intact.
+In a rendered paragraph, **Enter** starts a new paragraph and **Shift+Enter** inserts a hard line break.
+The editor uses two spaces and a newline between words, with `<br>` where Markdown could drop the break or
+start another block, including at the end of a paragraph. Code blocks and tables keep their own Enter behavior.
 
-Turn the setting off before saving documents that use single newlines for source wrapping. Disabling it leaves
-existing hard breaks in place. If another editor trims trailing whitespace, exclude Markdown files from that rule.
+Existing single newlines display as spaces by default. Saving leaves their Markdown intact. If you previously
+enabled **Preferences → Markdown → Break on Single Newline**, turn it off to match GitHub's display.
+Source mode still edits the literal Markdown. Extra empty paragraphs can collapse on GitHub.
 
 ## Why Muffin
 

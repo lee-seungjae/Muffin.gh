@@ -198,7 +198,7 @@ private:
   const QVector<OutlineEntry>* tocEntries_ = nullptr;
   // Cached once per layout pass by refreshRenderSettings() (configureBuilder). The per-block
   // estimate/build loops read these instead of hitting QSettings per block.
-  bool breakOnSingleNewline_ = true;
+  bool breakOnSingleNewline_ = false;
   bool codeBlockWrap_ = true;
   bool showLineNumbers_ = false;
   bool renderEmoji_ = true;
