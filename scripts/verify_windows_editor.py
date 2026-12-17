@@ -43,6 +43,8 @@ import win32ui
 import win32process
 from PIL import Image
 from pywinauto.keyboard import send_keys
+from pywinauto.mouse import click
+import win32clipboard
 
 
 def capture(hwnd, name):
@@ -92,7 +94,16 @@ def open_app():
 
 def key(hwnd, sequence):
     assert win32gui.GetForegroundWindow() == hwnd, "Editor lost focus"
-    send_keys(sequence, with_spaces=True, pause=0.085)
+    if sequence[0].isalpha():
+        win32clipboard.OpenClipboard()
+        try:
+            win32clipboard.EmptyClipboard()
+            win32clipboard.SetClipboardText(sequence, 13)
+        finally:
+            win32clipboard.CloseClipboard()
+        send_keys("^v", vk_packet=False)
+    else:
+        send_keys(sequence, with_spaces=True, pause=0.085, vk_packet=False)
     time.sleep(0.15)
 
 
@@ -103,7 +114,11 @@ def close(proc, hwnd):
 
 path.write_text("시작", encoding="utf-8")
 proc, hwnd = open_app()
+left, top, *_ = win32gui.GetWindowRect(hwnd)
+click(coords=(left + 82, top + 112))
+time.sleep(0.5)
 key(hwnd, "^a")
+capture(hwnd, "selection")
 for keys in ("첫 문단", "{ENTER}", "두 번째", "{ENTER 2}", "세 번째", "{ENTER 3}",
              "마지막", "+{ENTER}", "다음 줄", "+{ENTER}", "+{ENTER}", "끝"):
     key(hwnd, keys)
