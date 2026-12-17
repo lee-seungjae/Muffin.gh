@@ -2,6 +2,7 @@ name: Check packaged Windows editor
 on:
   push:
     branches: [verify-windows]
+    paths-ignore: [scripts/measure.py, .github/workflows/measure.yml, .github/workflows/publish-verified.yml]
 permissions:
   contents: read
   actions: read

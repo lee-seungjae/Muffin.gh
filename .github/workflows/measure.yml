@@ -1,0 +1,14 @@
+name: Measure GitHub README
+on:
+  push:
+    branches: [verify-windows]
+    paths: [scripts/measure.py, .github/workflows/measure.yml]
+permissions:
+  contents: read
+jobs:
+  width:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python -m pip install playwright
+      - run: python -X utf8 scripts/measure.py
