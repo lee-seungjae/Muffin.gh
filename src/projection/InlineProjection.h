@@ -215,11 +215,11 @@ private:
   static void appendTextSpan(BuildState& state, InlineType type, InlineSpanKind kind, qsizetype sourceStart,
                              qsizetype sourceEnd, qsizetype contentSourceStart, qsizetype contentSourceEnd,
                              QString displayText, bool visible, bool editable = true);
-  // Emits a <br> tag as a gray OpenMarker (the markup) + a zero-width-source line break.
+  // Emits a <br> tag as one folded line break.
   // Centralized so every HtmlInline render path — top-level appendInlines and appendInline
   // (for <br> nested inside paired inline HTML like <b>..<br>..</b>) — agrees with
   // plainTextForInline/flattenPlainText, which decode <br> to '\n'.
-  static void appendBrLineBreak(BuildState& state, qsizetype sourceStart, qsizetype sourceEnd, const QString& tagText);
+  static void appendBrLineBreak(BuildState& state, qsizetype sourceStart, qsizetype sourceEnd);
   // Emits one or more Text spans for a decoded run, applying render-level smart punctuation
   // (Convert on Rendering). Folded tokens (--/---/...) become their own span with folded=true so
   // the N:1 source/display mapping stays exact (no per-span linear drift); quotes are 1:1.

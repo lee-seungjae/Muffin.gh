@@ -832,8 +832,6 @@ void testTableCellEscapedPipeRendersDecoded() {
   }
 }
 
-// Hard <br> line break: the tag markup renders gray (a non-stopping OpenMarker span) and a
-// hard line break follows it. All three spellings (<br>, <br/>, <br />) behave the same.
 void testBrTagRendersAsHardBreak() {
   const QString tags[] = {QStringLiteral("<br>"), QStringLiteral("<br/>"), QStringLiteral("<br />"),
                           QStringLiteral("<br >"), QStringLiteral("<br   >")};
@@ -846,47 +844,15 @@ void testBrTagRendersAsHardBreak() {
 
     InlineProjection projection(para->inlines(), md, InlineProjectionState{}, 0);
 
-    // Display keeps the gray tag markup and appends a newline; visible text (cursor-stop
-    // space) collapses the markup to just the break.
-    require(projection.displayText() == QStringLiteral("ab") + tag + QStringLiteral("\ncd"),
-            QStringLiteral("br %1 should render gray markup + break; got '%2'").arg(tag, projection.displayText()));
-    require(projection.visibleText() == QStringLiteral("ab\ncd"),
-            QStringLiteral("br %1 visible text should collapse markup; got '%2'").arg(tag, projection.visibleText()));
-
-    // Structure: a gray OpenMarker span over the tag + a zero-width-source Text '\n'.
-    bool foundMarker = false;
-    bool foundBreak = false;
-    const QString display = projection.displayText();
-    for (const InlineProjectionSpan& s : projection.spans()) {
-      const QString slice = display.mid(s.displayStart, s.displayEnd - s.displayStart);
-      if (s.type == InlineType::HtmlInline && s.kind == InlineSpanKind::OpenMarker && slice == tag) {
-        require(s.sourceEnd - s.sourceStart == tag.size(),
-                QStringLiteral("br marker should cover the %1-char tag source").arg(tag.size()));
-        foundMarker = true;
-      }
-      if (s.kind == InlineSpanKind::Text && slice == QStringLiteral("\n")) {
-        require(s.sourceStart == s.sourceEnd,
-                QStringLiteral("br break span should be zero-width source at the tag end"));
-        foundBreak = true;
-      }
-    }
-    require(foundMarker, QStringLiteral("br %1 should emit a gray OpenMarker span").arg(tag));
-    require(foundBreak, QStringLiteral("br %1 should emit a line-break span").arg(tag));
-
-    // Offset mapping: a caret at the break maps to the source offset just past the tag.
-    const qsizetype tagEndSource = QStringLiteral("ab").size() + tag.size();
-    qsizetype src = -1;
-    require(projection.sourceOffsetForDisplayOffset(tagEndSource, src),
-            QStringLiteral("br %1 break display offset should resolve").arg(tag));
-    require(src == tagEndSource,
-            QStringLiteral("br %1 break caret should map to source %2 but got %3").arg(tag).arg(tagEndSource).arg(src));
-    qsizetype disp = -1;
-    require(projection.displayOffsetForSourceOffset(tagEndSource, disp),
-            QStringLiteral("br %1 source-after-tag should resolve").arg(tag));
-    require(disp == tagEndSource, QStringLiteral("br %1 source-after-tag should map to break display %2 but got %3")
-                                      .arg(tag)
-                                      .arg(tagEndSource)
-                                      .arg(disp));
+    require(projection.displayText() == QStringLiteral("ab\ncd") && projection.visibleText() == projection.displayText(),
+            QStringLiteral("br %1 should display a single break").arg(tag));
+    qsizetype source = -1, display = -1, start = -1, end = -1;
+    require(projection.sourceOffsetForDisplayOffset(3, source) && source == 2 + tag.size(),
+            QStringLiteral("Cursor after break must map past the complete tag"));
+    require(projection.displayOffsetForSourceOffset(source, display) && display == 3,
+            QStringLiteral("Cursor should round-trip across the break"));
+    require(projection.foldedTokenForDeletion(source, -1, start, end) && start == 2 && end == source,
+            QStringLiteral("Backspace must cover the whole tag"));
   }
 }
 
@@ -904,7 +870,7 @@ void testCorruptedBrRendersAsLiteralText() {
           QStringLiteral("corrupted <br should render literally; got '%1'").arg(projection.displayText()));
 }
 
-// Table cells share the paragraph render path, so the same gray-marker + break applies.
+// Table cells share the paragraph render path, so the same folded break applies.
 void testBrTagRendersAsHardBreakInTableCell() {
   const QString tags[] = {QStringLiteral("<br>"), QStringLiteral("<br/>"), QStringLiteral("<br />"),
                           QStringLiteral("<br >"), QStringLiteral("<br   >")};
@@ -924,7 +890,7 @@ void testBrTagRendersAsHardBreakInTableCell() {
 
     InlineLayout layout;
     layout.build(cell->inlines(), sourceSlice, theme, 400.0, theme.paragraphFont(), options);
-    require(layout.displayText() == QStringLiteral("a") + tag + QStringLiteral("\nb"),
+    require(layout.displayText() == QStringLiteral("a\nb"),
             QStringLiteral("table br %1 display should be 'a%2\\nb' but got '%3' (source '%4')")
                 .arg(tag, tag, layout.displayText(), sourceSlice));
     require(layout.visibleText() == QStringLiteral("a\nb"),
@@ -958,7 +924,7 @@ void testBrTagProducesMultipleLayoutLines() {
 
 // <br> nested inside a paired inline HTML tag (<b>a<br>b</b>) reaches appendInline via
 // appendHtmlInlineContent, NOT the top-level appendInlines interception. It must still
-// render as gray markup + a line break — otherwise the projection (literal "<br>") would
+// render as a single line break — otherwise the projection (literal "<br>") would
 // disagree with plainTextForInline/flattenPlainText (which decode <br> to '\n'), drifting
 // the layout's plainText_ length away from the real visible text.
 void testBrTagRendersAsHardBreakInsideHtmlGroup() {
@@ -968,8 +934,8 @@ void testBrTagRendersAsHardBreakInsideHtmlGroup() {
   const MarkdownNode* para = session.document().root().children().front().get();
   require(para != nullptr, QStringLiteral("paragraph missing for br inside html group"));
   InlineProjection projection(para->inlines(), md, InlineProjectionState{}, 0);
-  require(projection.displayText() == QStringLiteral("a<br>\nb"),
-          QStringLiteral("<br> inside <b> should render gray markup + break; got '%1'").arg(projection.displayText()));
+  require(projection.displayText() == QStringLiteral("a\nb"),
+          QStringLiteral("<br> inside <b> should render a break; got '%1'").arg(projection.displayText()));
   require(projection.visibleText() == QStringLiteral("a\nb"),
           QStringLiteral("<br> inside <b> visible text should be 'a\\nb'; got '%1'").arg(projection.visibleText()));
 }

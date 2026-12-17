@@ -211,15 +211,12 @@ TextBlockCommandBuilder::Command TextBlockCommandBuilder::buildTextEdit(const Bl
   // Restrict this to parsed spans so an example inside inline code is safe.
   if (operation == Operation::Backspace || operation == Operation::Delete) {
     for (const auto& span : context.inlineProjection.spans()) {
+      if (span.type != InlineType::LineBreak)
+        continue;
       auto start = span.sourceStart;
       const auto end = span.sourceEnd;
-      if (span.type == InlineType::LineBreak) {
-        if (start >= 2 && QStringView(nextParagraph).mid(start - 2, 2) == u"  ")
-          start -= 2;
-      } else if (span.type != InlineType::HtmlInline || span.kind != InlineSpanKind::OpenMarker ||
-                 !isStandaloneBrTag(nextParagraph.mid(start, end - start))) {
-        continue;
-      }
+      if (start >= 2 && QStringView(nextParagraph).mid(start - 2, 2) == u"  ")
+        start -= 2;
       if ((operation == Operation::Backspace && nextOffset == end) ||
           (operation == Operation::Delete && (nextOffset == start || nextOffset == span.sourceStart))) {
         command.kind = EditTransaction::Kind::DeleteText;

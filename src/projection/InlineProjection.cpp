@@ -818,14 +818,10 @@ void InlineProjection::appendTextSpan(BuildState& state, InlineType type, Inline
   state.spans.push_back(span);
 }
 
-void InlineProjection::appendBrLineBreak(BuildState& state, qsizetype sourceStart, qsizetype sourceEnd,
-                                         const QString& tagText) {
-  // Gray markup over the tag (a non-stopping marker), then a hard line break whose source
-  // range is zero-width at the tag end. The break is visible (counts in plain/visible text
-  // and produces a layout line) but not editable — it has no source span of its own to edit.
-  appendTextSpan(state, InlineType::HtmlInline, InlineSpanKind::OpenMarker, sourceStart, sourceEnd, tagText, false);
-  appendTextSpan(state, InlineType::HtmlInline, InlineSpanKind::Text, sourceEnd, sourceEnd, QStringLiteral("\n"), true,
-                 false);
+void InlineProjection::appendBrLineBreak(BuildState& state, qsizetype sourceStart, qsizetype sourceEnd) {
+  // Keep the complete source token behind a single caret step and deletion.
+  appendTextSpan(state, InlineType::HtmlInline, InlineSpanKind::Text, sourceStart, sourceEnd, QStringLiteral("\n"), true);
+  state.spans.last().folded = true;
 }
 
 void InlineProjection::appendSmartPunctTextSpans(BuildState& state, qsizetype sourceStart, qsizetype sourceEnd,
@@ -925,11 +921,11 @@ void InlineProjection::appendInlines(BuildState& state, const QVector<InlineNode
         }
       }
 
-      // Hard <br> line break: gray markup + a hard line break. The break only exists while the
+      // Hard <br> line break: The break only exists while the
       // tag is intact — cmark parses a corrupted "<br" as plain Text, so it never reaches
       // here and renders literally.
       if (isStandaloneBrTag(node.text())) {
-        appendBrLineBreak(state, nodeStart, nodeEnd, node.text());
+        appendBrLineBreak(state, nodeStart, nodeEnd);
         searchFrom = nodeEnd;
         continue;
       }
@@ -1013,7 +1009,7 @@ int InlineProjection::tryAppendHtmlInlineGroup(BuildState& state, const QVector<
   const InlineNode& openNode = inlines[index];
   const QStringView openText = openNode.textView();
 
-  // <br> is handled in appendInlines (gray markup + line break) and never reaches
+  // <br> is handled in appendInlines and never reaches
   // this grouping path, so only paired renderable tags are considered here.
 
   // Must be an opening tag with a renderable tag name
@@ -1407,7 +1403,7 @@ void InlineProjection::appendInline(BuildState& state, const InlineNode& node, q
     // via appendHtmlInlineContent; emit it the same way as a top-level <br> so plain/
     // visible/display text stays consistent. Other inline HTML keeps its literal text.
     if (isStandaloneBrTag(node.text())) {
-      appendBrLineBreak(state, sourceStart, sourceEnd, node.text());
+      appendBrLineBreak(state, sourceStart, sourceEnd);
     } else {
       appendTextSpan(state, node.type(), InlineSpanKind::Text, sourceStart, sourceEnd, node.text(), true);
     }
