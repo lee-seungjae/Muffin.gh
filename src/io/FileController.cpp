@@ -472,6 +472,7 @@ muffin::SaveOutcome muffin::FileController::save(DocumentSession& session, QWidg
   if (!writeTextFile(session.filePath(), session, session.fileFormat(), &normalizedText, parent)) {
     return SaveOutcome::Failed;
   }
+  DocumentAssets::trashUnusedImages(session.filePath(), normalizedText);
   session.acceptSavedText(normalizedText);
   session.recordFileBaseline(); // re-baseline after our write (2nd line of self-trigger defense)
   emit documentBecameClean(session.filePath());
@@ -549,6 +550,7 @@ muffin::SaveOutcome muffin::FileController::saveAs(DocumentSession& session, QWi
   session.setFilePath(path); // also re-points the QFileSystemWatcher to the new path
   format.existingFile = true;
   session.setFileFormat(format);
+  DocumentAssets::trashUnusedImages(session.filePath(), normalizedText);
   session.acceptSavedText(normalizedText);
   session.recordFileBaseline(); // baseline the new path
   return SaveOutcome::Saved;

@@ -1,5 +1,6 @@
 #include "io/DocumentAssets.h"
 #include <QDir>
+#include <QImage>
 #include "document/DocumentSession.h"
 #include "io/FileController.h"
 #include "../UnansweredDialogGuard.h"
@@ -39,6 +40,36 @@ QByteArray readBytes(const QString& path) {
   QFile file(path);
   require(file.open(QIODevice::ReadOnly), QStringLiteral("Could not read fixture"));
   return file.readAll();
+}
+
+void testUnusedImages() {
+  QTemporaryDir temp;
+  const QDir dir(temp.path());
+  require(temp.isValid() && dir.mkpath("My Note.assets/sub") && dir.mkdir("Other.assets"), "Asset cleanup fixture");
+  const auto doc = dir.filePath("My Note.md");
+  const auto assets = QDir(dir.filePath("My Note.assets"));
+  const auto first = QStringLiteral("![first](My%20Note.assets/한글%20사진.png)\n\n");
+  const auto second = QStringLiteral("![second](<./My Note.assets/한글 사진.png>)\n\n");
+  const auto rest = QStringLiteral("<img src=\"My%20Note.assets/zoom.png\" width=\"40\">\n\n"
+                                   "![ref][photo]\n\n[photo]: My%20Note.assets/sub/ref.png\n\n"
+                                   "[download](My%20Note.assets/link.png?size=2#view)\n");
+  writeBytes(doc, (first + second + rest).toUtf8());
+  QImage pixel(2, 2, QImage::Format_RGB32);
+  pixel.fill(Qt::blue);
+  for (const auto& name : QStringList{"한글 사진.png", "zoom.png", "sub/ref.png", "link.png", "sub/orphan.PNG"})
+    require(pixel.save(assets.filePath(name), "PNG"), "Save image fixture");
+  require(pixel.save(dir.filePath("Other.assets/orphan.png"), "PNG"), "Other note image");
+  require(pixel.save(dir.filePath("orphan.png"), "PNG"), "Unrelated sibling image");
+  writeBytes(assets.filePath("notes.txt"), "notes");
+  writeBytes(assets.filePath("fake.png"), "not an image");
+  const QStringList onlyOrphan{assets.filePath("sub/orphan.PNG")};
+  require(DocumentAssets::unusedImages(doc, first + second + rest) == onlyOrphan, "Keep every referenced image");
+  require(DocumentAssets::unusedImages(doc, second + rest) == onlyOrphan, "One remaining reference is enough");
+  const auto removed = DocumentAssets::unusedImages(doc, rest);
+  require(removed.size() == 2 && removed.contains(assets.filePath("한글 사진.png")) &&
+              removed.contains(onlyOrphan.first()), "Last reference removed");
+  require(DocumentAssets::unusedImages(doc, {}).size() == 5, "Empty note only cleans its own real images");
+  require(assets.exists("sub/orphan.PNG"), "Planning must not move files");
 }
 
 void testDocumentAssets() {
@@ -298,6 +329,7 @@ int main(int argc, char** argv) {
   testReopenDirtyFile(dir.filePath(QStringLiteral("reopen.md")), QMessageBox::Cancel, false);
   testReopenDirtyFile(dir.filePath(QStringLiteral("reopen.md")), QMessageBox::Save, true);
   testDocumentAssets();
+  testUnusedImages();
   testBlankParagraphs(dir.filePath(QStringLiteral("blank.md")));
   testGitHubBreakPreservation(dir.filePath(QStringLiteral("github.md")));
   testExistingLfFileIgnoresNewFileDefault(dir.filePath(QStringLiteral("lf.md")));

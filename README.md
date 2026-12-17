@@ -40,7 +40,11 @@ Capture an image with **Win+Shift+S**, then press **Ctrl+V** in the rendered or 
 For an untitled document, choose where to save the Markdown file first. Canceling leaves the image unpasted.
 For `README.md`, Muffin writes the bitmap directly to `README.assets/<UUID>.png` beside the document, even if an uploader is configured,
 and inserts `![](README.assets/<UUID>.png)`. Save the document and commit both files to GitHub.
-Undo removes the reference and leaves the PNG on disk. Existing image links and file drops keep their normal behavior.
+Deleting an image or undoing a paste leaves the file in place until the next successful save.
+Saves (including autosave) send unused images in the document's own `<name>.assets` tree to the OS trash.
+Save As cleans only the destination copy. If trash is unavailable, Muffin leaves the file in place.
+References are checked in the saved document only. Keep shared images outside this folder.
+After a save, undoing a deletion may require restoring the file from the trash.
 
 When you rename or move a note in Muffin, its sibling `<name>.assets` folder moves with it.
 Save As copies the folder and leaves the original intact. Muffin updates local references in the

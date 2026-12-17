@@ -13,6 +13,9 @@ public:
   ~DocumentAssets();
   Q_DISABLE_COPY(DocumentAssets)
 
+  static QStringList unusedImages(const QString& path, const QString& savedText);
+  static void trashUnusedImages(const QString& path, const QString& savedText);
+
   bool active() const { return !source_.isEmpty(); }
   bool validate(bool copy, QString* error) const;
   bool prepare(bool copy, QString* error);
