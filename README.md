@@ -42,6 +42,11 @@ For `README.md`, Muffin writes the bitmap directly to `README.assets/<UUID>.png`
 and inserts `![](README.assets/<UUID>.png)`. Save the document and commit both files to GitHub.
 Undo removes the reference and leaves the PNG on disk. Existing image links and file drops keep their normal behavior.
 
+When you rename or move a note in Muffin, its sibling `<name>.assets` folder moves with it.
+Save As copies the folder and leaves the original intact. Muffin updates local references in the
+new document and stops if the destination folder already exists. Renames in File Explorer do
+not trigger this behavior. Other documents referencing the same folder may need manual updates.
+
 ## Why Muffin
 
 - **Native, not a web app** — A real C++/Qt desktop application. No bundled Chromium, no Node runtime, no web stack — just a fast cold start and a small memory footprint.

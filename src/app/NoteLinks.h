@@ -19,7 +19,7 @@ public:
   static NodeId headingTarget(const QVector<OutlineEntry>& outline, const QString& fragment);
   // Only AST-confirmed Markdown destinations are edited; code and plain text stay literal.
   static QString rewrite(const QString& text, const QString& sourcePath, const QString& oldPath, const QString& newPath,
-                         int* count = nullptr);
+                         int* count = nullptr, const QString& assetSource = {}, const QString& assetTarget = {});
   static NoteLinkPlan prepare(const QString& root, const QString& oldPath, const QString& newPath,
                               const OpenSearchBuffers& buffers, const SearchCancellation& cancel);
 };

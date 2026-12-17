@@ -1215,6 +1215,8 @@ set(MUFFIN_UI_SOURCES
   ${MUFFIN_UI_QRC_SOURCES}
   src/io/FileController.cpp
   src/io/FileController.h
+  src/io/DocumentAssets.cpp
+  src/io/DocumentAssets.h
   src/unicode/WordBoundary.cpp
   src/unicode/WordBoundary.h
   src/projection/InlineProjection.cpp

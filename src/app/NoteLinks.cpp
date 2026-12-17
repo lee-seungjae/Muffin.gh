@@ -1,3 +1,4 @@
+#include "io/DocumentAssets.h"
 #include "app/NoteLinks.h"
 #include "document/ImageSyntaxOps.h"
 #include "document/LinkSyntaxOps.h"
@@ -20,14 +21,21 @@ QString headingSlug(const QString& title) {
   }
   return result;
 }
-QString movedHref(const QString& href, const QString& source, const QString& oldPath, const QString& newPath) {
+QString movedHref(const QString& href, const QString& source, const QString& oldPath, const QString& newPath,
+                  const QString& assetSource, const QString& assetTarget) {
   if (href.isEmpty() || href.startsWith('#'))
     return {};
   auto url = muffin::resolvedUrlForDocumentResource(href, source);
   if (!url.isLocalFile())
     return {};
   const auto target = QFileInfo(url.toLocalFile()).absoluteFilePath();
-  const auto movedTarget = muffin::FilePathOps::remapDescendant(target, oldPath, newPath);
+  // The optional note-link preview leaves companion links to the mandatory
+  // asset pass. When both roots are supplied, edit only companion links.
+  const bool companion = muffin::FilePathOps::isSameOrDescendant(target, assetSource);
+  if (companion != !assetTarget.isEmpty())
+    return {};
+  const auto movedTarget = companion ? muffin::FilePathOps::remapDescendant(target, assetSource, assetTarget)
+                                     : muffin::FilePathOps::remapDescendant(target, oldPath, newPath);
   const auto movedSource = muffin::FilePathOps::remapDescendant(source, oldPath, newPath);
   const QUrl authored(href);
   const bool relative = authored.scheme().isEmpty() && !QFileInfo(authored.path()).isAbsolute();
@@ -107,27 +115,45 @@ muffin::NodeId muffin::NoteLinks::headingTarget(const QVector<OutlineEntry>& out
 }
 
 QString muffin::NoteLinks::rewrite(const QString& text, const QString& sourcePath, const QString& oldPath,
-                                   const QString& newPath, int* count) {
+                                   const QString& newPath, int* count, const QString& assetSource,
+                                   const QString& assetTarget) {
   QVector<Edit> edits;
   CmarkGfmParser parser;
   const auto parsed = parser.parseDocument(text, {});
   const auto add = [&](qsizetype start, qsizetype end, const QString& href, bool bracketed) {
     if (start < 0 || end < start || end > text.size())
       return;
-    const auto replacement = movedHref(href, sourcePath, oldPath, newPath);
+    const auto replacement = movedHref(href, sourcePath, oldPath, newPath, assetSource, assetTarget);
     if (replacement.isEmpty())
       return;
     const auto value = link_syntax::destination(replacement, bracketed);
     if (text.mid(start, end - start) != value)
       edits.append({start, end, value});
   };
+  const auto htmlImages = [&](qsizetype start, qsizetype end) {
+    if (assetTarget.isEmpty() || start < 0 || end > text.size())
+      return;
+    while (start < end) {
+      const auto tag = image_syntax::findImgTag(QStringView(text).mid(start, end - start));
+      if (!tag.found)
+        break;
+      const auto snippet = text.mid(start + tag.start, tag.end - tag.start);
+      const auto image = image_syntax::parse(snippet);
+      const auto href = movedHref(image.src, sourcePath, oldPath, newPath, assetSource, assetTarget);
+      if (!href.isEmpty())
+        edits.append({start + tag.start, start + tag.end, image_syntax::replaceSource(snippet, href)});
+      start += tag.end;
+    }
+  };
   const auto inlines = [&](auto&& self, const QVector<InlineNode>& nodes, qsizetype base) -> void {
     for (const auto& node : nodes) {
+      if (node.type() == InlineType::HtmlInline)
+        htmlImages(base + node.sourceStart(), base + node.sourceEnd());
       if ((node.type() == InlineType::Link || node.type() == InlineType::Image) && !node.isAutolink()) {
         const auto range = node.sourceRange();
         if (range.isValid() && range.end + base <= text.size()) {
           const auto snippet = text.mid(base + range.start, range.length());
-          const auto location = movedHref(node.href(), sourcePath, oldPath, newPath).isEmpty()
+          const auto location = movedHref(node.href(), sourcePath, oldPath, newPath, assetSource, assetTarget).isEmpty()
                                     ? image_syntax::SourceLocation{}
                                     : destinationLocation(snippet, node.href());
           if (location.found) {
@@ -141,6 +167,8 @@ QString muffin::NoteLinks::rewrite(const QString& text, const QString& sourcePat
     }
   };
   const auto blocks = [&](auto&& self, const MarkdownNode& node) -> void {
+    if (node.type() == BlockType::HtmlBlock)
+      htmlImages(node.sourceRange().byteStart, node.sourceRange().byteEnd);
     const auto definition = node.definition();
     if (definition.kind == DefinitionBlock::Kind::Link && definition.destinationRange.isValid()) {
       auto range = definition.destinationRange;
@@ -193,6 +221,7 @@ muffin::NoteLinkPlan muffin::NoteLinks::prepare(const QString& root, const QStri
   }
   plan.complete = !index.truncated;
   plan.skipped = index.unreadableDirectories;
+  const DocumentAssets assets(oldPath, newPath);
   qint64 retained = 0;
   for (const auto& path : index.paths) {
     if (cancel && cancel->load()) {
@@ -220,7 +249,8 @@ muffin::NoteLinkPlan muffin::NoteLinks::prepare(const QString& root, const QStri
     const bool unsaved = buffer != buffers.cend() && buffer->modified;
     const auto before = unsaved ? buffer->text : diskText;
     int matches = 0;
-    auto after = rewrite(before, path, oldPath, newPath, &matches);
+    auto after = rewrite(before, path, oldPath, newPath, &matches,
+                         path == oldPath ? assets.source() : QString());
     if (matches == 0)
       continue;
     QByteArray encoded;

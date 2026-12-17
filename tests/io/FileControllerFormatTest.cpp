@@ -1,3 +1,5 @@
+#include "io/DocumentAssets.h"
+#include <QDir>
 #include "document/DocumentSession.h"
 #include "io/FileController.h"
 #include "../UnansweredDialogGuard.h"
@@ -37,6 +39,53 @@ QByteArray readBytes(const QString& path) {
   QFile file(path);
   require(file.open(QIODevice::ReadOnly), QStringLiteral("Could not read fixture"));
   return file.readAll();
+}
+
+void testDocumentAssets() {
+  QTemporaryDir temp;
+  const QDir dir(temp.path());
+  require(temp.isValid() && dir.mkpath("README.assets/sub") && dir.mkdir("archive"), "Asset fixture");
+  const auto original = dir.filePath("README.md");
+  const auto copy = dir.filePath("archive/New note.md");
+  const auto image = dir.filePath("README.assets/sub/image.png");
+  const auto copied = dir.filePath("archive/New note.assets/sub/image.png");
+  const auto text = QStringLiteral("![alt](README.assets/sub/image.png \"title\")\n\n"
+                                   "<img src=\"README.assets/sub/image.png\" width=\"60\">\n\n"
+                                   "`![](README.assets/code.png)`\n\n"
+                                   "~~~md\n![](README.assets/example.png)\n~~~\n\n"
+                                   "![](https://example.org/README.assets/sub/image.png)\n");
+  writeBytes(original, text.toUtf8());
+  writeBytes(image, "pixels");
+  QString error;
+  {
+    DocumentAssets assets(original, copy);
+    const auto after = assets.rewrite(text);
+    require(after.count("New%20note.assets/sub/image.png") == 2 && after.contains("README.assets/code.png") &&
+                after.contains("README.assets/example.png") && after.contains("https://example.org/README.assets/") &&
+                after.contains("alt]") && after.contains("title") && after.contains("width="),
+            QStringLiteral("Rewrite only local image destinations: ") + after);
+    require(assets.prepare(true, &error), error);
+    require(readBytes(image) == readBytes(copied), "Save As copies nested images");
+  }
+  require(!QFile::exists(copied) && QFile::exists(image), "Failed save rolls back only the copy");
+  {
+    DocumentAssets assets(original, copy);
+    require(assets.prepare(true, &error), error);
+    assets.commit();
+  }
+  DocumentAssets collision(original, copy);
+  require(!collision.prepare(false, &error) && !collision.prepare(true, &error) &&
+              readBytes(copied) == "pixels" && readBytes(image) == "pixels",
+          "Do not merge with an existing folder");
+  const auto renamed = dir.filePath("Guide.md");
+  DocumentAssets rename(original, renamed);
+  require(rename.prepare(false, &error), error);
+  require(!QFile::exists(image) && dir.exists("Guide.assets/sub/image.png"), "Rename companion directory");
+  require(rename.rollback() && QFile::exists(image), "Restore companion directory after failed rename");
+  DocumentAssets move(original, dir.filePath("archive/README.md"));
+  require(move.rewrite(text) == text && move.prepare(false, &error), "Moving preserves relative links");
+  move.commit();
+  require(dir.exists("archive/README.assets/sub/image.png") && !dir.exists("README.assets"), "Move entire folder");
 }
 
 void waitForParse(DocumentSession& session) {
@@ -248,6 +297,7 @@ int main(int argc, char** argv) {
   testReopenDirtyFile(dir.filePath(QStringLiteral("reopen.md")), QMessageBox::Discard, false);
   testReopenDirtyFile(dir.filePath(QStringLiteral("reopen.md")), QMessageBox::Cancel, false);
   testReopenDirtyFile(dir.filePath(QStringLiteral("reopen.md")), QMessageBox::Save, true);
+  testDocumentAssets();
   testBlankParagraphs(dir.filePath(QStringLiteral("blank.md")));
   testGitHubBreakPreservation(dir.filePath(QStringLiteral("github.md")));
   testExistingLfFileIgnoresNewFileDefault(dir.filePath(QStringLiteral("lf.md")));

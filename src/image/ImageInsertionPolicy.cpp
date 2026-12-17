@@ -176,7 +176,7 @@ ImageInsertResult ImageInsertionPolicy::resolveHref(const ImageInsertRequest& re
       result.error = QStringLiteral("Could not save the clipboard image in %1").arg(assets.path());
       return result;
     }
-    result.href = QDir(docDir).relativeFilePath(saved);
+    result.href = link_syntax::localPathHref(QDir(docDir).relativeFilePath(saved));
     result.ok = true;
     return result;
   }

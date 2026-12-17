@@ -1,3 +1,4 @@
+#include "io/DocumentAssets.h"
 #include "io/FileController.h"
 
 #include "document/DocumentSession.h"
@@ -533,9 +534,16 @@ muffin::SaveOutcome muffin::FileController::saveAs(DocumentSession& session, QWi
   }
   DocumentSession::SelfWriteGuard guard(session);
   QString normalizedText;
-  if (!writeTextFile(path, session, format, &normalizedText, parent)) {
+  DocumentAssets assets(session.filePath(), path);
+  QString error;
+  if (!assets.prepare(true, &error)) {
+    QMessageBox::critical(parent, tr("Save Failed"), error);
     return SaveOutcome::Failed;
   }
+  if (!writeTextFile(path, session, format, &normalizedText, parent, &assets)) {
+    return SaveOutcome::Failed;
+  }
+  assets.commit();
   // The previous path's draft (if any) is now obsolete: the content lives at `path`.
   emit documentBecameClean(session.filePath());
   session.setFilePath(path); // also re-points the QFileSystemWatcher to the new path
@@ -613,7 +621,8 @@ bool muffin::FileController::readTextFile(const QString& path, QString* out, Tex
 }
 
 bool muffin::FileController::writeTextFile(const QString& path, const DocumentSession& session,
-                                           const TextFileFormat& format, QString* normalizedText, QWidget* parent) const {
+                                           const TextFileFormat& format, QString* normalizedText, QWidget* parent,
+                                           const DocumentAssets* assets) const {
   QString error;
   bool encodable = true;
   // AtomicWrite opens the file before `writer` runs and renames it over `path`
@@ -637,6 +646,12 @@ bool muffin::FileController::writeTextFile(const QString& path, const DocumentSe
         // Keep virtual paragraphs in the live buffer so saving cannot
         // move the caret, alter undo history or expose a literal entity.
         QString diskText = isMarkdownPath(path) ? mapEmptyParagraphs(content, session.document().root(), true) : content;
+        // Keep the original AST offsets valid until blank paragraphs have been mapped.
+        if (assets && assets->active()) {
+          diskText = assets->rewrite(diskText);
+          if (normalizedText)
+            *normalizedText = assets->rewrite(content);
+        }
         if (format.lineEnding == TextLineEnding::Crlf) {
           diskText.replace(QLatin1Char('\n'), QStringLiteral("\r\n"));
         } else if (format.lineEnding == TextLineEnding::Cr) {
@@ -753,12 +768,28 @@ bool muffin::FileController::moveTo(DocumentSession& session, QWidget* parent) {
     return false;
   }
 
+  DocumentSession::SelfWriteGuard guard(session);
+  DocumentAssets assets(session.filePath(), newPath);
+  QString error;
+  if (!assets.prepare(false, &error)) {
+    QMessageBox::critical(parent, tr("Move Failed"), error);
+    return false;
+  }
   if (!QFile::rename(session.filePath(), newPath)) {
     QMessageBox::critical(parent, tr("Move Failed"), tr("Could not move file to:\n%1").arg(newPath));
     return false;
   }
 
+  QString normalized;
+  if (assets.active() && !writeTextFile(newPath, session, session.fileFormat(), &normalized, parent, &assets)) {
+    if (!QFile::rename(newPath, session.filePath()))
+      QMessageBox::critical(parent, tr("Move Failed"), newPath);
+    return false;
+  }
+  assets.commit();
   session.setFilePath(newPath);
+  if (assets.active())
+    session.acceptSavedText(normalized);
   session.document().setModified(false);
   session.recordFileBaseline(); // baseline the moved file
   return true;

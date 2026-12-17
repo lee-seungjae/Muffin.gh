@@ -1,3 +1,6 @@
+#include <algorithm>
+#include "io/DocumentAssets.h"
+#include "io/FileController.h"
 #include "app/MainWindow.h"
 #include "app/NoteLinks.h"
 #include "io/AtomicWrite.h"
@@ -152,6 +155,7 @@ bool muffin::MainWindow::renameOrMoveWithLinks(const QString& oldPath, const QSt
   if (!update)
     plan.changes.clear();
   const QString recovery = QDir(ApplicationPaths::localDataDirectory()).filePath("note-link-updates");
+  DocumentAssets assets(oldPath, newPath);
   bool moved = false;
   auto report = runWorkspaceWrite([&](const OpenSearchBuffers& current, const SearchCancellation& writeCancel) {
     WorkspaceReplaceReport result;
@@ -176,6 +180,50 @@ bool muffin::MainWindow::renameOrMoveWithLinks(const QString& oldPath, const QSt
       }
       if (!change.unsaved)
         disk.append(change.file);
+    }
+    // The companion folder is mandatory even when the user skips optional
+    // link edits. Patch the saved version separately from any dirty buffer.
+    if (assets.active()) {
+      if (!assets.validate(false, &result.error))
+        return result;
+      const auto open = current.constFind(WorkspaceFileIndex::pathKey(oldPath));
+      if (open != current.cend() && open->busy) {
+        result.error = tr("A note changed after the preview. Please try again.");
+        return result;
+      }
+      QFile file(oldPath);
+      TextFileFormat format;
+      QByteArray roundTrip;
+      QString text;
+      if (!file.open(QIODevice::ReadOnly)) {
+        result.error = file.errorString();
+        return result;
+      }
+      const auto bytes = file.readAll();
+      if (file.error() != QFileDevice::NoError || !FileController::decodeTextBytes(bytes, &text, &format) ||
+          !FileController::encodeTextBytes(text, format, &roundTrip) || roundTrip != bytes) {
+        result.error = tr("A file changed on disk after the preview. Please try again.");
+        return result;
+      }
+      auto it = std::find_if(disk.begin(), disk.end(), [&](const WorkspaceChange& c) { return c.path == oldPath; });
+      if (it != disk.end() && it->before != bytes) {
+        result.error = tr("A file changed on disk after the preview. Please try again.");
+        return result;
+      }
+      const auto after = assets.rewrite(it == disk.end() ? text : it->afterText);
+      if (after != text) {
+        QByteArray encoded;
+        if (!FileController::encodeTextBytes(after, format, &encoded)) {
+          result.error = QStringLiteral("Cannot encode the new image paths in %1").arg(format.encodingName);
+          return result;
+        }
+        if (it == disk.end())
+          disk.append({oldPath, text, after, bytes, encoded, 1});
+        else {
+          it->afterText = after;
+          it->after = encoded;
+        }
+      }
     }
     result = WorkspaceReplace::apply(root, disk, recovery, writeCancel);
     const auto rollback = [&] {
@@ -203,11 +251,14 @@ bool muffin::MainWindow::renameOrMoveWithLinks(const QString& oldPath, const QSt
       }
     }
     QString error;
-    if (!FilePathOps::renamePath(oldPath, newPath, &error)) {
+    if (!assets.prepare(false, &error) || !FilePathOps::renamePath(oldPath, newPath, &error)) {
+      if (!assets.rollback())
+        error += QStringLiteral("\nCould not restore %1").arg(assets.source());
       result.error = tr("Could not rename or move: %1").arg(error);
       rollback();
       return result;
     }
+    assets.commit();
     moved = true;
     for (auto& path : result.changed)
       path = FilePathOps::remapDescendant(path, oldPath, newPath);
@@ -248,6 +299,21 @@ bool muffin::MainWindow::renameOrMoveWithLinks(const QString& oldPath, const QSt
           document->pendingViewState = window->tabViewState(document);
           document->session.replaceDocument(change.file.afterText);
           document->session.recordFileBaseline();
+        }
+      }
+      if (assets.active() && previous != remapped && remapped == newPath) {
+        auto& session = document->session;
+        const auto before = session.markdownText().toString();
+        const auto after = assets.rewrite(before);
+        if (before != after) {
+          document->pendingViewState = window->tabViewState(document);
+          if (!session.document().isModified())
+            session.replaceDocument(after);
+          else if (document->backend->isSourceMode())
+            document->editor->replaceAllWithUndo(after);
+          else
+            document->editorController.applyMarkdownTextWithUndo(after, tr("Update Note Links"));
+          session.recordFileBaseline();
         }
       }
       window->restoreTabViewState(document);

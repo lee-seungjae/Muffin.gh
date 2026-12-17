@@ -11,6 +11,7 @@ class QWidget;
 namespace muffin {
 
 class DocumentSession;
+class DocumentAssets;
 struct TextFileFormat;
 
 // Outcome of a save attempt. SkippedBusy = an async open parse is in flight (document_ still holds
@@ -65,7 +66,7 @@ private:
   bool readTextFileWithEncoding(const QString& path, QString* out, TextFileFormat* format, QWidget* parent,
                                 const QString& encodingName) const;
   bool writeTextFile(const QString& path, const DocumentSession& session, const TextFileFormat& format, QString* normalizedText,
-                     QWidget* parent) const;
+                     QWidget* parent, const DocumentAssets* assets = nullptr) const;
   TextFileFormat formatForNewFile() const;
 };
 
