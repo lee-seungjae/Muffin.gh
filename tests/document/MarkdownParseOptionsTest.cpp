@@ -193,6 +193,19 @@ void testMarkdownParseOptionsStrictModeDoesNotOverrideSwitches() {
   QSettings().remove(QStringLiteral("markdown")); // clean up isolated test settings
 }
 
+void testKoreanPunctuation() {
+  CmarkGfmParser parser;
+  const auto parsed = parser.parseDocument(QStringLiteral("**주의!**입니다\n\n*주의!*입니다\n\n"
+                                                        "**주의!** 입니다\n\n**주의**입니다"), {});
+  require(parsed.root && parsed.root->children().size() == 4, "Korean paragraph fixture");
+  require(countInlineType(childAt(*parsed.root, 0), InlineType::Strong) == 0 &&
+              countInlineType(childAt(*parsed.root, 1), InlineType::Emphasis) == 0,
+          "Punctuation followed directly by Hangul does not close emphasis on GitHub");
+  require(countInlineType(childAt(*parsed.root, 2), InlineType::Strong) == 1 &&
+              countInlineType(childAt(*parsed.root, 3), InlineType::Strong) == 1,
+          "A space or a closing marker after a letter allows emphasis");
+}
+
 void testCjkPunctuationFollowsStrictMode() {
   const QString markdown = QStringLiteral("**粗体内容：**前面没有空格。\n\n"
                                           "___粗斜体。___続き\n\n"
@@ -260,6 +273,7 @@ int main(int argc, char** argv) {
   RUN_TEST(testPipeTablesFollowTheirOwnSetting);
   RUN_TEST(testStrictModeGatesStrikethroughAndTaskLists);
   RUN_TEST(testMarkdownParseOptionsStrictModeDoesNotOverrideSwitches);
+  RUN_TEST(testKoreanPunctuation);
   RUN_TEST(testCjkPunctuationFollowsStrictMode);
   RUN_TEST(testEnableUnicodeRemapParsesEmDashAsThematicBreak);
 #undef RUN_TEST

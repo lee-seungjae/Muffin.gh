@@ -243,21 +243,9 @@ QString muffin::FilePathOps::normalizeMarkdownFileName(const QString& name) {
 }
 
 QString muffin::FilePathOps::linkTargetForPath(const QString& filePath, const QString& documentDir) {
-  QString target;
-  if (!documentDir.isEmpty()) {
-    // relativeFilePath normalizes to forward slashes and returns an absolute path when the
-    // file is on a different drive (Windows) or documentDir is empty. A leading ".." means
-    // the file escapes documentDir upwards — treat that as "not inside the doc tree".
-    const QString rel = QDir(documentDir).relativeFilePath(filePath);
-    const bool inside = !rel.isEmpty() && !rel.startsWith(QStringLiteral("..")) && !QFileInfo(rel).isAbsolute();
-    if (inside) {
-      target = rel;
-    }
-  }
-  if (target.isEmpty()) {
-    target = QFileInfo(filePath).absoluteFilePath();
-  }
-  return QDir::toNativeSeparators(target);
+  const auto absolute = QFileInfo(filePath).absoluteFilePath();
+  // QDir keeps the absolute path when the destination is on another drive.
+  return documentDir.isEmpty() ? absolute : QDir(documentDir).relativeFilePath(absolute);
 }
 
 QString muffin::FilePathOps::markdownLinkForFile(const QString& filePath, const QString& documentDir) {

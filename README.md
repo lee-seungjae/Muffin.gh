@@ -36,6 +36,11 @@ restores these as editable blanks when reopening. The final empty typing positio
 
 ## GitHub formatting
 
+Underline uses `<ins>` and still recognizes older `<u>` tags. Before Hangul, emphasis follows
+GitHub punctuation rules. Write `**주의!** 입니다` with a space after the closing marker.
+Files dragged from the sidebar use paths relative to the current document, including `../`
+for parent folders. Unsaved documents and files on another drive use absolute paths.
+
 Use **Format → Superscript** and **Format → Subscript** to insert `<sup>` and `<sub>` in either editor.
 When the corresponding Markdown extensions are enabled, saving also converts parsed `x^2^` and
 `H~2~O` to HTML. Both shorthand extensions default to off. Highlight syntax (`==text==`) stays literal.

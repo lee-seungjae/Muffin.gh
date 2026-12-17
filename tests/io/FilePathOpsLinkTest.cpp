@@ -16,10 +16,7 @@ void requireEq(const QString& actual, const QString& expected, const QString& me
   require(actual == expected, QStringLiteral("%1\n   expected: %2\n   actual:   %3").arg(message, expected, actual));
 }
 
-// linkTargetForPath resolves relative to documentDir when the file lives inside it (a direct
-// child or in a subdir), and falls back to an absolute path otherwise. Separators are native
-// (backslash on Windows), so expected values are built with QDir::toNativeSeparators to keep
-// the test cross-platform. Paths need not exist on disk — QDir/QFileInfo operate on strings.
+// Relative links work across directories and use forward slashes on every platform.
 void testRelativeInsideDocumentDir() {
   const QString base = QDir::tempPath(); // absolute, platform-appropriate root
   const QString docDir = base + QStringLiteral("/proj");
@@ -35,18 +32,19 @@ void testRelativeInSubdirectory() {
   const QString file = docDir + QStringLiteral("/sub/示例.md");
 
   const QString target = FilePathOps::linkTargetForPath(file, docDir);
-  requireEq(target, QDir::toNativeSeparators(QStringLiteral("sub/示例.md")),
-            QStringLiteral("file in a subdir → relative subdir path, native separators"));
+  requireEq(target, QStringLiteral("sub/示例.md"),
+            QStringLiteral("file in a subdir → relative subdir path, forward slashes"));
 }
 
-void testParentEscapeFallsBackToAbsolute() {
+void testRelativeInParent() {
   const QString base = QDir::tempPath();
   const QString docDir = base + QStringLiteral("/proj");
   const QString file = base + QStringLiteral("/note.md"); // in the parent of docDir
 
   const QString target = FilePathOps::linkTargetForPath(file, docDir);
-  requireEq(target, QDir::toNativeSeparators(QFileInfo(file).absoluteFilePath()),
-            QStringLiteral("file escaping documentDir upward (../) → absolute fallback"));
+  requireEq(target, QStringLiteral("../note.md"), QStringLiteral("relative path to parent"));
+  requireEq(FilePathOps::markdownLinkForFile(base + "/자료/파일 #1.md", docDir),
+            QStringLiteral("[파일 \\#1.md](<../자료/파일 %231.md>)"), QStringLiteral("sibling folder and literal hash"));
 }
 
 void testEmptyDocumentDirIsAbsolute() {
@@ -54,7 +52,7 @@ void testEmptyDocumentDirIsAbsolute() {
   const QString file = base + QStringLiteral("/note.md");
 
   const QString target = FilePathOps::linkTargetForPath(file, QString());
-  requireEq(target, QDir::toNativeSeparators(QFileInfo(file).absoluteFilePath()),
+  requireEq(target, QFileInfo(file).absoluteFilePath(),
             QStringLiteral("empty documentDir → absolute path"));
 }
 
@@ -66,8 +64,8 @@ void testDifferentDriveFallsBackToAbsolute() {
   const QString file = QStringLiteral("D:/elsewhere/note.md");
 
   const QString target = FilePathOps::linkTargetForPath(file, docDir);
-  requireEq(target, QStringLiteral("D:\\elsewhere\\note.md"),
-            QStringLiteral("cross-drive → absolute, native separators"));
+  requireEq(target, QStringLiteral("D:/elsewhere/note.md"),
+            QStringLiteral("cross-drive → absolute, portable separators"));
 }
 #endif
 
@@ -81,15 +79,13 @@ void testMarkdownLinkLabelAndTarget() {
             QStringLiteral("Spaces in a Markdown destination require angle brackets"));
 }
 
-void testMarkdownLinkAbsoluteFallback() {
+void testMarkdownParentLink() {
   const QString base = QDir::tempPath();
   const QString docDir = base + QStringLiteral("/proj");
   const QString file = base + QStringLiteral("/up here.md");
 
   const QString link = FilePathOps::markdownLinkForFile(file, docDir);
-  const QString expected =
-      QStringLiteral("[up here.md](<%1>)").arg(QDir::fromNativeSeparators(QFileInfo(file).absoluteFilePath()));
-  requireEq(link, expected, QStringLiteral("markdownLinkForFile absolute fallback wraps absolute target"));
+  requireEq(link, QStringLiteral("[up here.md](<../up here.md>)"), QStringLiteral("relative target with spaces"));
 }
 
 const InlineNode* findLink(const MarkdownNode& node) {
@@ -128,13 +124,13 @@ int main(int argc, char** argv) {
   QCoreApplication app(argc, argv);
   testRelativeInsideDocumentDir();
   testRelativeInSubdirectory();
-  testParentEscapeFallsBackToAbsolute();
+  testRelativeInParent();
   testEmptyDocumentDirIsAbsolute();
 #ifdef Q_OS_WIN
   testDifferentDriveFallsBackToAbsolute();
 #endif
   testMarkdownLinkLabelAndTarget();
-  testMarkdownLinkAbsoluteFallback();
+  testMarkdownParentLink();
   testGeneratedLinksParseAndResolve();
   return 0;
 }

@@ -165,7 +165,7 @@ void SourceEditorBackend::toggleInlineMath() {
   editor_->toggleInlineMarkup(QStringLiteral("$"), QStringLiteral("$"));
 }
 void SourceEditorBackend::toggleUnderline() {
-  editor_->toggleInlineMarkup(QStringLiteral("<u>"), QStringLiteral("</u>"));
+  editor_->toggleInlineMarkup(QStringLiteral("<ins>"), QStringLiteral("</ins>"));
 }
 void SourceEditorBackend::toggleSubscript() {
   editor_->toggleInlineMarkup(QStringLiteral("<sub>"), QStringLiteral("</sub>"));

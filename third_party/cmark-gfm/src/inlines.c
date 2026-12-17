@@ -422,9 +422,9 @@ static cmark_node *handle_backticks(subject *subj, int options) {
 }
 
 
-static bool is_cjk_letter(int32_t c) {
-  // Han ideographs, kana and Hangul. Keep ASCII and punctuation out of
-  // this check even when they appear in a line of CJK prose.
+static bool allows_relaxed_emphasis(int32_t c) {
+  // Keep the original Han/kana extension, but use GFM flanking rules
+  // before Hangul, e.g. **주의!**입니다 does not close the strong span.
   if (c < 0x1100)
     return false;
   return c == 0x3005 || c == 0x3007 ||
@@ -433,10 +433,7 @@ static bool is_cjk_letter(int32_t c) {
          (c >= 0x2f800 && c <= 0x2fa1f) || (c >= 0x30000 && c <= 0x323af) ||
          (c >= 0x3041 && c <= 0x3096) || (c >= 0x309d && c <= 0x309f) ||
          (c >= 0x30a1 && c <= 0x30fa) || (c >= 0x30fc && c <= 0x30ff) ||
-         (c >= 0x31f0 && c <= 0x31ff) || (c >= 0xff66 && c <= 0xff9d) ||
-         (c >= 0x1100 && c <= 0x11ff) || (c >= 0x3131 && c <= 0x318e) ||
-         (c >= 0xa960 && c <= 0xa97c) || (c >= 0xac00 && c <= 0xd7a3) ||
-         (c >= 0xd7b0 && c <= 0xd7fb);
+         (c >= 0x31f0 && c <= 0x31ff) || (c >= 0xff66 && c <= 0xff9d);
 }
 
 // Scan ***, **, or * and return number scanned, or 0.
@@ -515,7 +512,7 @@ static int scan_delims(subject *subj, unsigned char c, bool *can_open,
   // opening rules and the delimiter stack's matching rules intact.
   if (!*can_close && (options & CMARK_OPT_MUFFIN_CJK_PUNCTUATION) &&
       (c == '*' || c == '_') && left_flanking &&
-      is_cjk_letter(after_char) && cmark_utf8proc_is_punctuation(before_char)) {
+      allows_relaxed_emphasis(after_char) && cmark_utf8proc_is_punctuation(before_char)) {
     *can_close = true;
   }
   return numdelims;

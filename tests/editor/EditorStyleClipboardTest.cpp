@@ -264,7 +264,7 @@ void testFormattingPreservesSelectionThroughRepeatedToggles() {
                           {&StylizeController::toggleInlineMath, QStringLiteral("$"), QStringLiteral("$")},
                           {&StylizeController::toggleSubscript, QStringLiteral("<sub>"), QStringLiteral("</sub>")},
                           {&StylizeController::toggleSuperscript, QStringLiteral("<sup>"), QStringLiteral("</sup>")},
-                          {&StylizeController::toggleUnderline, QStringLiteral("<u>"), QStringLiteral("</u>")}};
+                          {&StylizeController::toggleUnderline, QStringLiteral("<ins>"), QStringLiteral("</ins>")}};
   for (const auto& style : styles) {
     for (int fixture = 0; fixture < 4; ++fixture) {
       for (bool backwards : {false, true}) {
@@ -653,7 +653,8 @@ void testClearFormatting() {
       // Content is preserved: inline math and images are not "formatting".
       {QStringLiteral("**bold** $x^2$"), QStringLiteral("bold $x^2$"), 2, 2},
       {QStringLiteral("**b** ![alt](u)"), QStringLiteral("b ![alt](u)"), 1, 1},
-      // Underline is raw HTML (<u></u>); its tags are stripped, inner text kept.
+      // Support both GitHub and legacy underline tags.
+      {QStringLiteral("a <ins>under</ins> b"), QStringLiteral("a under b"), 4, 4},
       {QStringLiteral("a <u>under</u> b"), QStringLiteral("a under b"), 4, 4},
   };
 

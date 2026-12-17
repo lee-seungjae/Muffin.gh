@@ -240,7 +240,7 @@ void muffin::PrefsImagePage::loadSettings() {
   allowYamlUploadCheck_->setChecked(settings.value(QStringLiteral("image/allowYamlUpload"), false).toBool());
   allowYamlUploadCheck_->blockSignals(false);
 
-  const bool preferRelative = settings.value(QStringLiteral("image/preferRelativePath"), false).toBool();
+  const bool preferRelative = settings.value(QStringLiteral("image/preferRelativePath"), true).toBool();
   preferRelativePathCheck_->blockSignals(true);
   preferRelativePathCheck_->setChecked(preferRelative);
   preferRelativePathCheck_->blockSignals(false);

@@ -45,6 +45,6 @@ keep their own text ranges so the editor can display and edit them.
 
 Muffin enables `CMARK_OPT_MUFFIN_CJK_PUNCTUATION` in its default Markdown
 mode. This lets an emphasis delimiter after punctuation close immediately
-before CJK text. The bare URL scanner also stops at East Asian sentence
+before Han or kana. Hangul follows the standard GitHub delimiter rules. The bare URL scanner also stops at East Asian sentence
 punctuation. Strict Mode uses the original CommonMark and GFM rules for these
 boundaries.

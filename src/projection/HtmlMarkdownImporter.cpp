@@ -346,7 +346,7 @@ MarkdownFragment convert(const HtmlBox& box, int depth) {
   if (tag == HtmlTag::Strikethrough || tag == HtmlTag::Del)
     text = wrap(text, "~~", "~~");
   if (tag == HtmlTag::Underline || tag == HtmlTag::Ins)
-    text = wrap(text, "<u>", "</u>");
+    text = wrap(text, "<ins>", "</ins>");
   if (tag == HtmlTag::Sub)
     text = wrap(text, "<sub>", "</sub>");
   if (tag == HtmlTag::Sup)

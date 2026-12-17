@@ -93,10 +93,13 @@ void testNonePreferRelative() {
   const QString docPath = docDir.filePath("doc.md");
 
   QSettings().setValue(QStringLiteral("image/insertAction"), static_cast<int>(muffin::ImageInsertAction::None));
-  QSettings().setValue(QStringLiteral("image/preferRelativePath"), true);
+  QSettings().remove(QStringLiteral("image/preferRelativePath"));
 
   muffin::ImageInsertRequest req;
   req.sourcePath = img;
+  req.documentPath = docDir.filePath("docs/doc.md");
+  const auto sibling = resolve(req);
+  require(sibling.ok && sibling.href == "../inline.png", "Prefer relative references by default");
   req.documentPath = docPath;
   const auto res = resolve(req);
   require(res.ok && res.href == QStringLiteral("inline.png"),

@@ -2011,29 +2011,17 @@ void EditorView::dropEvent(QDropEvent* event) {
     return;
   }
 
-  // A drag that originated in Muffin's sidebar file tree carries the kMuffinFileTreeDragMime
-  // marker. Route it as "insert at the drop position": a markdown link for any file, or an
-  // inline image for image files. The path is resolved relative to the current document dir
-  // when the file lives inside it (portable), otherwise absolute. External file:// drops
-  // keep their existing open-as-document / open-as-folder behaviour.
-  if (event->mimeData()->hasFormat(kMuffinFileTreeDragMime)) {
+  // Sidebar files and external images use the containing directory as their
+  // link base. Other external files retain their open/import behavior.
+  if (event->mimeData()->hasFormat(kMuffinFileTreeDragMime) || isImageSuffix(suffix)) {
     moveCaretToViewportPos(event->position());
-    const QString alt = info.baseName();
+    const auto docDir = documentPath_.isEmpty() ? QString() : QFileInfo(documentPath_).absolutePath();
     if (isImageSuffix(suffix)) {
-      const QString target = link_syntax::localPathHref(FilePathOps::linkTargetForPath(filePath, documentPath_));
-      emit textCommitted(image_syntax::markdownImage(alt, target));
+      const QString target = link_syntax::localPathHref(FilePathOps::linkTargetForPath(filePath, docDir));
+      emit textCommitted(image_syntax::markdownImage(info.baseName(), target));
     } else {
-      emit textCommitted(FilePathOps::markdownLinkForFile(filePath, documentPath_));
+      emit textCommitted(FilePathOps::markdownLinkForFile(filePath, docDir));
     }
-    return;
-  }
-
-  // External drop of an image file: insert inline at the drop position. (Pre-move-caret fix:
-  // this used to land at the stale caret because the drop position was never resolved.)
-  if (isImageSuffix(suffix)) {
-    moveCaretToViewportPos(event->position());
-    const QString alt = info.baseName();
-    emit textCommitted(image_syntax::markdownImage(alt, link_syntax::localPathHref(filePath)));
     return;
   }
   // Markdown is Muffin's native format, so a dropped .md/.txt opens. Other files are routed

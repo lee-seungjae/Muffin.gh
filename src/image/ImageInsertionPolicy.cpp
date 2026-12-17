@@ -88,11 +88,10 @@ QString copyDestination(ImageInsertAction action, const QString& documentPath, Q
 // preferRelativePath / addLeadingSlash / escapeImageUrl.
 QString formatLocalHref(const QString& path, const QString& docDir, QSettings& settings) {
   QString p = path;
-  const bool preferRelative = settings.value(QStringLiteral("image/preferRelativePath"), false).toBool();
+  const bool preferRelative = settings.value(QStringLiteral("image/preferRelativePath"), true).toBool();
   if (QFileInfo(p).isAbsolute() && !docDir.isEmpty()) {
     const QString rel = QDir(docDir).relativeFilePath(p);
-    // Default: use a relative path only when it stays at/under the document dir;
-    // preferRelativePath forces it even when it escapes ("../…").
+    // Honor an explicit opt-out for images outside the document directory.
     if (preferRelative || !rel.startsWith(QStringLiteral(".."))) {
       p = rel;
     }
@@ -155,7 +154,7 @@ ImageInsertResult ImageInsertionPolicy::resolveHref(const ImageInsertRequest& re
   ImageInsertResult result;
   result.alt = req.alt;
 
-  const QString docDir = QFileInfo(req.documentPath).absolutePath();
+  const QString docDir = req.documentPath.isEmpty() ? QString() : QFileInfo(req.documentPath).absolutePath();
 
   // 1. Materialize a local file path for the source.
   QString sourcePath = req.sourcePath;

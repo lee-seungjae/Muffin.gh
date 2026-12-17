@@ -443,6 +443,10 @@ void testInlineMarkupPreservesSelectionAndHistory() {
     edit.setSelection(reversed ? 2 : 0, reversed ? 0 : 2);
     edit.toggleInlineMarkup("<u>", "</u>");
     require(edit.text() == QStringLiteral("<u>中文</u> value"), "unequal marker lengths preserve text");
+    edit.toggleInlineMarkup("<ins>", "</ins>");
+    require(edit.text() == original, "Underline unwraps a legacy tag");
+    edit.toggleInlineMarkup("<ins>", "</ins>");
+    require(edit.text() == QStringLiteral("<ins>中文</ins> value"), "New underline uses ins");
     edit.setCursorPosition(edit.text().size());
     edit.toggleInlineMarkup("`", "`");
     const auto caret = edit.cursorPosition();

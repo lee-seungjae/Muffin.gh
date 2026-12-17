@@ -52,7 +52,7 @@ bool StylizeController::toggleInlineMath() {
 // ============================================================================
 
 bool StylizeController::toggleUnderline() {
-  return toggleHtmlStyle({"<u>", "</u>", "Underline"});
+  return toggleHtmlStyle({"<ins>", "</ins>", "Underline"});
 }
 
 bool StylizeController::toggleSubscript() {
@@ -84,6 +84,10 @@ bool StylizeController::toggleHtmlStyle(const HtmlStyle& style) {
     if (!resolver.current(context)) {
       return false;
     }
+    const auto local = context.cursorSourceOffset - context.contentRange.byteStart;
+    const HtmlStyle legacy{"<u>", "</u>", "Underline"};
+    if (style.open == "<ins>" && hasHtmlStyle(legacy, context.contentText, local, local))
+      return toggleHtmlCollapsed(legacy, context);
     return toggleHtmlCollapsed(style, context);
   }
 
@@ -91,6 +95,9 @@ bool StylizeController::toggleHtmlStyle(const HtmlStyle& style) {
   if (!resolver.selectionContext(context, localStart, localEnd)) {
     return false;
   }
+  const HtmlStyle legacy{"<u>", "</u>", "Underline"};
+  if (style.open == "<ins>" && hasHtmlStyle(legacy, context.contentText, localStart, localEnd))
+    return toggleHtmlRange(legacy, context, localStart, localEnd);
   return toggleHtmlRange(style, context, localStart, localEnd);
 }
 
@@ -122,7 +129,7 @@ bool StylizeController::clearFormatting() {
   // Collect paired inline HTML styles separately.
   QVector<MarkerSpan> spans;
   collectClearFormattingSpans(context.editableNode->inlines(), contentOffset, spans);
-  for (const auto& tag : {QStringLiteral("u"), QStringLiteral("sub"), QStringLiteral("sup")})
+  for (const auto& tag : {QStringLiteral("u"), QStringLiteral("ins"), QStringLiteral("sub"), QStringLiteral("sup")})
     spans.append(htmlMarkers({"<" + tag + ">", "</" + tag + ">", {}}, contentText, 0, contentText.size()));
 
   if (spans.isEmpty()) {

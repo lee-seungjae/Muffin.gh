@@ -909,6 +909,16 @@ bool EditorController::selectCurrentFormatSpan() {
 
 namespace {
 
+bool insideUnderline(const QString& text, qsizetype start, qsizetype end) {
+  for (const auto& tag : {QStringLiteral("ins"), QStringLiteral("u")}) {
+    const QString open = "<" + tag + ">";
+    const auto pos = text.lastIndexOf(open, start);
+    if (pos >= 0 && pos + open.size() <= start && text.indexOf("</" + tag + ">", pos + open.size()) >= end)
+      return true;
+  }
+  return false;
+}
+
 void accumulateUnderlineAtOffset(CursorFormatState& state, const InlineProjection& proj, qsizetype offset) {
   const auto& spans = proj.spans();
   for (const auto& hd : proj.htmlFormatData()) {
@@ -983,13 +993,7 @@ CursorFormatState cursorFormatsForContext(const BlockEditContext& context, const
     // (cursor inside <u>...</u> → htmlFormatData is empty, spans are Text not HtmlContent)
     if (!state.underline && !context.contentText.isEmpty()) {
       const qsizetype localSrc = context.cursorSourceOffset - context.contentRange.byteStart;
-      const qsizetype openPos = context.contentText.lastIndexOf(QLatin1String("<u>"), localSrc);
-      if (openPos >= 0) {
-        const qsizetype closePos = context.contentText.indexOf(QLatin1String("</u>"), openPos + 3);
-        if (closePos >= 0 && localSrc >= openPos + 3 && localSrc <= closePos) {
-          state.underline = true;
-        }
-      }
+      state.underline = insideUnderline(context.contentText, localSrc, localSrc);
     }
   } else {
     // --- Single-block range: all content spans must share the same format ---
@@ -1034,13 +1038,7 @@ CursorFormatState cursorFormatsForContext(const BlockEditContext& context, const
         if (context.inlineProjection.sourceOffsetForVisibleOffset(selStart, selSrcStart) &&
             context.inlineProjection.sourceOffsetForVisibleOffset(selEnd, selSrcEnd) && selSrcStart >= 0 &&
             selSrcEnd >= 0) {
-          const qsizetype openPos = context.contentText.lastIndexOf(QLatin1String("<u>"), selSrcStart);
-          if (openPos >= 0) {
-            const qsizetype closePos = context.contentText.indexOf(QLatin1String("</u>"), openPos + 3);
-            if (closePos >= 0 && openPos + 3 <= selSrcStart && closePos >= selSrcEnd) {
-              state.underline = true;
-            }
-          }
+          state.underline = insideUnderline(context.contentText, selSrcStart, selSrcEnd);
         }
       }
     }

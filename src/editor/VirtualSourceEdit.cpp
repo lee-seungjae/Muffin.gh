@@ -516,6 +516,12 @@ void VirtualSourceEdit::toggleInlineMarkup(const QString& prefix, const QString&
   qsizetype start = selectionStart(), end = selectionEnd();
   const bool reversed = cursor_ < anchor_;
   QString content = source().mid(start, end - start);
+  // The underline command also unwraps legacy tags without nesting them.
+  if (prefix == "<ins>" && ((content.startsWith("<u>") && content.endsWith("</u>")) ||
+                            (start >= 3 && source().mid(start - 3, 3) == "<u>" && source().mid(end, 4) == "</u>"))) {
+    toggleInlineMarkup("<u>", "</u>");
+    return;
+  }
   qsizetype contentStart = start;
   QString replacement;
   if (content.size() >= prefix.size() + suffix.size() && content.startsWith(prefix) && content.endsWith(suffix)) {
@@ -1956,8 +1962,9 @@ void VirtualSourceEdit::dropEvent(QDropEvent* event) {
     applied = dropSelection(position, event->proposedAction() != Qt::MoveAction);
     selectionDropHandled_ = applied;
   } else {
+    const auto docDir = documentPath_.isEmpty() ? QString() : QFileInfo(documentPath_).absolutePath();
     QString text = mime->hasFormat(kMuffinFileTreeDragMime)
-                       ? FilePathOps::markdownLinkForFile(mime->urls().constFirst().toLocalFile(), documentPath_)
+                       ? FilePathOps::markdownLinkForFile(mime->urls().constFirst().toLocalFile(), docDir)
                        : mime->text();
     text.replace(QStringLiteral("\r\n"), QStringLiteral("\n"));
     text.replace(QLatin1Char('\r'), QLatin1Char('\n'));
