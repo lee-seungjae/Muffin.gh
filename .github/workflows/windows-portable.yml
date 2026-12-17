@@ -2,8 +2,6 @@ name: Windows x64 portable
 on:
   push:
     branches: [gh]
-    paths-ignore:
-      - .github/workflows/publish-verified.yml
   workflow_dispatch:
 
 permissions:
