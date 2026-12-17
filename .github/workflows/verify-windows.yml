@@ -14,14 +14,22 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           github-token: ${{ github.token }}
-          run-id: 50125202774
-          name: Muffin-GitHub-v0.7.20-assets-windows-x64
+          run-id: 50156091376
+          name: Muffin-GitHub-v0.7.20-portable-windows-x64
           path: app
       - uses: actions/setup-python@v5
         with:
           python-version: '3.13'
       - run: python -m pip install pillow pywin32 pywinauto
       - run: python -X utf8 scripts/verify_windows_editor.py
+      - name: Render the saved file on GitHub
+        if: always() && hashFiles('evidence/saved.md') != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api markdown -f mode=gfm -F text=@evidence/saved.md | Tee-Object -FilePath evidence/rendered.html
+          if ($LASTEXITCODE -ne 0) {exit $LASTEXITCODE}
+          python -X utf8 scripts/verify_windows_editor.py --html
       - uses: actions/upload-artifact@v4
         if: always()
         with:
