@@ -6,6 +6,7 @@
 
 #include "app/LanguageManager.h"
 #include "app/MarkdownSettings.h"
+#include "app/PrefsAppearancePage.h"
 #include "app/RenderEditorBackend.h"
 #include "app/SidebarWidget.h"
 #include "app/SourceEditorBackend.h"
@@ -998,7 +999,8 @@ void muffin::MainWindow::loadAppearanceSettings() {
   constexpr int kDefaultFontSizePx = 16;
 #endif
   setFontSizePx(settings.value(QStringLiteral("appearance/fontSizePx"), kDefaultFontSizePx).toInt());
-  setContentWidthPx(settings.value(QStringLiteral("appearance/contentWidthPx"), 0).toInt());
+  setContentWidthPx(
+      settings.value(QStringLiteral("appearance/contentWidthPx"), PrefsAppearancePage::kGitHubReadmeWidthPx).toInt());
 
   restorePersistentActionStates();
   setFocusMode(settings.value(QStringLiteral("appearance/focusMode"), false).toBool());

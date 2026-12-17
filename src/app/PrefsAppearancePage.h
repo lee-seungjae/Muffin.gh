@@ -18,6 +18,9 @@ class PrefsAppearancePage final : public PreferencesPage {
   Q_OBJECT
 
 public:
+  // Desktop repository README text (838 px) plus the GitHub theme padding (30 px per side).
+  static constexpr int kGitHubReadmeWidthPx = 838 + 2 * 30;
+
   explicit PrefsAppearancePage(QWidget* parent = nullptr);
 
   void retranslateUi() override;

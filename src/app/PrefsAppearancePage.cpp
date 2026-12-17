@@ -219,6 +219,7 @@ muffin::PrefsAppearancePage::PrefsAppearancePage(QWidget* parent) : PreferencesP
   contentWidthCombo_->addItem(QString(), 1024);
   contentWidthCombo_->addItem(QString(), 1200);
   contentWidthCombo_->addItem(QString(), -1);
+  contentWidthCombo_->addItem(QString(), kGitHubReadmeWidthPx);
   contentWidthCombo_->setMinimumWidth(180);
   polishComboBox(contentWidthCombo_);
   contentWidthLayout->addWidget(contentWidthLabel_);
@@ -316,6 +317,7 @@ void muffin::PrefsAppearancePage::retranslateUi() {
   contentWidthCombo_->setItemText(2, tr("Comfortable (1024 px)"));
   contentWidthCombo_->setItemText(3, tr("Wide (1200 px)"));
   contentWidthCombo_->setItemText(4, tr("Full Width"));
+  contentWidthCombo_->setItemText(5, QStringLiteral("GitHub README (%1 px)").arg(kGitHubReadmeWidthPx));
   statusBarLabel_->setText(tr("Status Bar"));
   showStatusBarCheck_->setText(tr("Show status bar"));
   if (importThemeButton_) {
