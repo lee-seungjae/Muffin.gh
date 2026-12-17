@@ -57,6 +57,29 @@ void answerSavePrompt(QMessageBox::StandardButton choice) {
   });
 }
 
+void testBlankParagraphs(const QString& path) {
+  FileController controller;
+  for (const int count : {1, 2, 3, 10}) {
+    const QByteArray tail = "나\n\n~~~\n코드\n\n&nbsp;\n\n\n\n끝\n~~~\n\n본문&nbsp;텍스트";
+    const QByteArray original = "가" + QByteArray("\n\n").repeated(count) + tail;
+    const QByteArray disk = "가\n\n" + QByteArray("&nbsp;\n\n").repeated(count - 1) + tail;
+    writeBytes(path, original);
+    for (int pass = 0; pass < 2; ++pass) {
+      DocumentSession session;
+      require(controller.open(session, nullptr, path), QStringLiteral("Open blank fixture failed"));
+      waitForParse(session);
+      require(session.markdownText().toString().toUtf8() == original, QStringLiteral("Blank paragraph reload"));
+      require(controller.save(session, nullptr) == SaveOutcome::Saved && readBytes(path) == disk,
+              QStringLiteral("Blank paragraph save failed: ") + QString::fromUtf8(readBytes(path)));
+      if (pass == 1 && count == 2) {
+        session.applyTextEdit(3, 0, QStringLiteral("중간"));
+        require(controller.save(session, nullptr) == SaveOutcome::Saved && readBytes(path) == "가\n\n중간\n\n" + tail,
+                QStringLiteral("Typing into an empty paragraph must remove its marker"));
+      }
+    }
+  }
+}
+
 void testGitHubBreakPreservation(const QString& path) {
   const QByteArray original = "badge1\r\nbadge2\r\n\r\nA  \r\nB<br>C\r\n\r\nend";
   writeBytes(path, original);
@@ -225,6 +248,7 @@ int main(int argc, char** argv) {
   testReopenDirtyFile(dir.filePath(QStringLiteral("reopen.md")), QMessageBox::Discard, false);
   testReopenDirtyFile(dir.filePath(QStringLiteral("reopen.md")), QMessageBox::Cancel, false);
   testReopenDirtyFile(dir.filePath(QStringLiteral("reopen.md")), QMessageBox::Save, true);
+  testBlankParagraphs(dir.filePath(QStringLiteral("blank.md")));
   testGitHubBreakPreservation(dir.filePath(QStringLiteral("github.md")));
   testExistingLfFileIgnoresNewFileDefault(dir.filePath(QStringLiteral("lf.md")));
   testDoubleDollarMathSaveRoundTrip(dir.filePath(QStringLiteral("double-dollar.md")));

@@ -64,7 +64,7 @@ private:
   bool readTextFile(const QString& path, QString* out, TextFileFormat* format, QWidget* parent) const;
   bool readTextFileWithEncoding(const QString& path, QString* out, TextFileFormat* format, QWidget* parent,
                                 const QString& encodingName) const;
-  bool writeTextFile(const QString& path, const QString& text, const TextFileFormat& format, QString* normalizedText,
+  bool writeTextFile(const QString& path, const DocumentSession& session, const TextFileFormat& format, QString* normalizedText,
                      QWidget* parent) const;
   TextFileFormat formatForNewFile() const;
 };

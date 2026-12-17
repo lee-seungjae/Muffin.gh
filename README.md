@@ -30,7 +30,9 @@ start another block, including at the end of a paragraph. Code blocks and tables
 
 Existing single newlines display as spaces by default. Saving leaves their Markdown intact. If you previously
 enabled **Preferences → Markdown → Break on Single Newline**, turn it off to match GitHub's display.
-Source mode still edits the literal Markdown. Extra empty paragraphs can collapse on GitHub.
+Source mode still edits the literal Markdown. When saving Markdown, extra blank paragraphs
+between top-level blocks are written as standalone `&nbsp;` lines so GitHub keeps their height. Muffin
+restores these as editable blanks when reopening. The final empty typing position stays unmarked.
 
 ## Why Muffin
 

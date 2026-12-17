@@ -4,6 +4,7 @@
 #include "unicode/IcuRuntime.h"
 #include "diagnostics/OpenPerformance.h"
 #include "io/AtomicWrite.h"
+#include "parser/CmarkGfmParser.h"
 
 #include <QFile>
 #include <QDir>
@@ -21,6 +22,50 @@
 #include <unicode/ucsdet.h>
 
 namespace {
+
+bool isMarkdownPath(const QString& path) {
+  const auto suffix = QFileInfo(path).suffix().toLower();
+  return suffix == u"md" || suffix == u"markdown" || suffix == u"mdown";
+}
+
+// Only standalone paragraphs separated by full paragraph boundaries can
+// represent an editable blank. Never search/replace inside a literal block.
+QString mapEmptyParagraphs(const QString& text, const muffin::MarkdownNode& root, bool writing) {
+  const QStringView source(text);
+  const QStringView marker = u"&nbsp;";
+  QString result;
+  qsizetype copied = 0;
+  for (const auto& child : root.children()) {
+    if (child->type() != muffin::BlockType::Paragraph)
+      continue;
+    const auto range = child->sourceRange();
+    const auto start = range.byteStart;
+    const auto end = range.byteEnd;
+    if (start < copied || end < start || end > text.size())
+      continue;
+    if (writing ? (start != end || start == text.size()) : source.mid(start, end - start) != marker)
+      continue;
+    if ((start != 0 && (start < 2 || source.mid(start - 2, 2) != u"\n\n")) ||
+        source.mid(end, 2) != u"\n\n")
+      continue;
+    result += source.mid(copied, start - copied);
+    if (writing)
+      result += marker;
+    copied = end;
+  }
+  if (copied == 0 && result.isEmpty())
+    return text;
+  result += source.mid(copied);
+  return result;
+}
+
+QString restoreEmptyParagraphs(const QString& path, const QString& text) {
+  if (!isMarkdownPath(path) || !text.contains(QStringLiteral("&nbsp;\n\n")))
+    return text;
+  muffin::CmarkGfmParser parser;
+  const auto parsed = parser.parseDocument(text, {});
+  return parsed.root ? mapEmptyParagraphs(text, *parsed.root, false) : text;
+}
 
 bool decodeWithIcu(const QByteArray& raw, const QString& encodingName, QString* out) {
   if (!muffin::initializeIcuData())
@@ -423,8 +468,7 @@ muffin::SaveOutcome muffin::FileController::save(DocumentSession& session, QWidg
   }
   DocumentSession::SelfWriteGuard guard(session); // absorb our own commit's fileChanged signal
   QString normalizedText;
-  if (!writeTextFile(session.filePath(), session.markdownText().toString(), session.fileFormat(), &normalizedText,
-                     parent)) {
+  if (!writeTextFile(session.filePath(), session, session.fileFormat(), &normalizedText, parent)) {
     return SaveOutcome::Failed;
   }
   session.acceptSavedText(normalizedText);
@@ -489,7 +533,7 @@ muffin::SaveOutcome muffin::FileController::saveAs(DocumentSession& session, QWi
   }
   DocumentSession::SelfWriteGuard guard(session);
   QString normalizedText;
-  if (!writeTextFile(path, session.markdownText().toString(), format, &normalizedText, parent)) {
+  if (!writeTextFile(path, session, format, &normalizedText, parent)) {
     return SaveOutcome::Failed;
   }
   // The previous path's draft (if any) is now obsolete: the content lives at `path`.
@@ -564,12 +608,12 @@ bool muffin::FileController::readTextFile(const QString& path, QString* out, Tex
     QMessageBox::critical(parent, tr("Encoding Error"), tr("Could not detect a lossless text encoding for this file."));
     return false;
   }
-  *out = std::move(text);
+  *out = restoreEmptyParagraphs(path, text);
   return true;
 }
 
-bool muffin::FileController::writeTextFile(const QString& path, const QString& text, const TextFileFormat& format,
-                                           QString* normalizedText, QWidget* parent) const {
+bool muffin::FileController::writeTextFile(const QString& path, const DocumentSession& session,
+                                           const TextFileFormat& format, QString* normalizedText, QWidget* parent) const {
   QString error;
   bool encodable = true;
   // AtomicWrite opens the file before `writer` runs and renames it over `path`
@@ -577,7 +621,7 @@ bool muffin::FileController::writeTextFile(const QString& path, const QString& t
   const auto result = AtomicWrite::write(
       path,
       [&](QSaveFile& file) {
-        QString content = text;
+        QString content = session.markdownText().toString();
 
         if (format.ensureTrailingNewline) {
           if (!content.isEmpty() && !content.endsWith(QLatin1Char('\n'))) {
@@ -590,7 +634,9 @@ bool muffin::FileController::writeTextFile(const QString& path, const QString& t
           *normalizedText = content;
         }
 
-        QString diskText = content;
+        // Keep virtual paragraphs in the live buffer so saving cannot
+        // move the caret, alter undo history or expose a literal entity.
+        QString diskText = isMarkdownPath(path) ? mapEmptyParagraphs(content, session.document().root(), true) : content;
         if (format.lineEnding == TextLineEnding::Crlf) {
           diskText.replace(QLatin1Char('\n'), QStringLiteral("\r\n"));
         } else if (format.lineEnding == TextLineEnding::Cr) {
@@ -650,7 +696,7 @@ bool muffin::FileController::readTextFileWithEncoding(const QString& path, QStri
                           tr("Failed to decode file with encoding: %1").arg(encodingName));
     return false;
   }
-  *out = std::move(text);
+  *out = restoreEmptyParagraphs(path, text);
   return true;
 }
 
