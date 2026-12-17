@@ -5598,6 +5598,10 @@ Bestanden die daarna zijn bewerkt of niet-opgeslagen wijzigingen bevatten, worde
         <translation>Nieuwe regel bij één regeleinde</translation>
     </message>
     <message>
+        <source>Preserve single line breaks on GitHub when saving Markdown</source>
+        <translation>Enkele regeleinden op GitHub behouden bij het opslaan van Markdown</translation>
+    </message>
+    <message>
         <location filename="../src/app/PrefsMarkdownPage.cpp" line="265"/>
         <source>Render a single line break as a new line. Turn off for strict CommonMark, which joins soft-wrapped lines into one paragraph.</source>
         <translation>Een enkel regeleinde als een nieuwe regel weergeven. Schakel dit uit voor strikte CommonMark, waarbij regels met zachte regeleinden tot één alinea worden samengevoegd.</translation>

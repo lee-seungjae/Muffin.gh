@@ -5602,6 +5602,10 @@ Arquivos editados depois ou com alterações não salvas serão ignorados.</tran
         <translation>Quebrar linha em cada nova linha simples</translation>
     </message>
     <message>
+        <source>Preserve single line breaks on GitHub when saving Markdown</source>
+        <translation>Preservar quebras de linha simples no GitHub ao salvar Markdown</translation>
+    </message>
+    <message>
         <location filename="../src/app/PrefsMarkdownPage.cpp" line="265"/>
         <source>Render a single line break as a new line. Turn off for strict CommonMark, which joins soft-wrapped lines into one paragraph.</source>
         <translation>Renderiza cada quebra de linha simples como uma nova linha. Desative para o CommonMark estrito, que une as linhas com quebra suave em um único parágrafo.</translation>
