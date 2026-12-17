@@ -3,41 +3,13 @@ import base64
 import ctypes
 import re
 import subprocess
-import sys
 import time
-from html.parser import HTMLParser
 from pathlib import Path
 
 out = Path("evidence").resolve()
 out.mkdir(exist_ok=True)
 path = out / "한글 테스트.md"
 exe = Path("app/Muffin.exe").resolve()
-expected = ["첫 문단", "두 번째", "", "세 번째", "", "", "마지막\n다음 줄\n\n끝"]
-
-
-class Paragraphs(HTMLParser):
-    def __init__(self):
-        super().__init__()
-        self.items = []
-
-    def handle_starttag(self, name, attrs):
-        if name == "p":
-            self.items.append("")
-        elif name == "br":
-            self.items[-1] += "\n"
-
-    def handle_data(self, data):
-        if self.items:
-            self.items[-1] += data.replace("\n", "").replace("\xa0", "")
-
-
-if "--html" in sys.argv:
-    parser = Paragraphs()
-    parser.feed((out / "rendered.html").read_text(encoding="utf-8-sig"))
-    print("GFM paragraphs:", repr(parser.items))
-    assert parser.items == expected
-    sys.exit(0)
-
 import win32gui
 import win32ui
 import win32process
@@ -112,43 +84,111 @@ def close(proc, hwnd):
     proc.wait(timeout=12)
 
 
-path.write_text("시작", encoding="utf-8")
+# Capture only our own editor window and use its unmodified DIB as the
+# clipboard payload. The Windows snipping tool also supplies a CF_DIB.
+from io import BytesIO
+import uuid
+
+
+def clipboard_bitmap():
+    win32clipboard.OpenClipboard()
+    try:
+        win32clipboard.EmptyClipboard()
+        win32clipboard.SetClipboardData(8, dib)
+    finally:
+        win32clipboard.CloseClipboard()
+
+
+def paste_and_save(hwnd):
+    clipboard_bitmap()
+    key(hwnd, "^v")
+    time.sleep(0.8)
+    key(hwnd, "^s")
+    time.sleep(0.8)
+
+
+def verify_links(document, count):
+    text = document.read_text(encoding="utf-8-sig")
+    print("Image document:", repr(text))
+    links = re.findall(r"!\[\]\((assets/[a-f0-9-]+\.png)\)", text)
+    assert len(links) == len(set(links)) == count
+    assert len(list((document.parent / "assets").glob("*.png"))) == count
+    assert not list(document.parent.glob("*.png"))
+    for href in links:
+        png = document.parent / href
+        assert str(uuid.UUID(png.stem)) == png.stem
+        with Image.open(png) as image:
+            assert image.format == "PNG"
+            assert image.size == original.size
+            assert image.convert("RGB").tobytes() == original.tobytes()
+    return links
+
+
+folder = out / "한글 문서"
+folder.mkdir(exist_ok=True)
+path = folder / "테스트 문서.md"
+path.write_text("캡처 이미지 붙여넣기 테스트", encoding="utf-8")
 proc, hwnd = open_app()
 left, top, *_ = win32gui.GetWindowRect(hwnd)
 click(coords=(left + 82, top + 112))
 time.sleep(0.5)
-key(hwnd, "^a")
-send_keys("한글", pause=0.1, vk_packet=True)
-key(hwnd, "^s")
-time.sleep(1)
-print("Unicode probe:", repr(path.read_text(encoding="utf-8-sig")))
-key(hwnd, "^a")
-for keys in ("첫 문단", "{ENTER}", "두 번째", "{ENTER 2}", "세 번째", "{ENTER 3}",
-             "마지막", "+{ENTER}", "다음 줄", "+{ENTER}", "+{ENTER}", "끝"):
-    key(hwnd, keys)
-capture(hwnd, "edited")
-key(hwnd, "^s")
-time.sleep(1)
-disk = path.read_bytes()
-(out / "saved.md").write_bytes(disk)
-print("Saved:", repr(disk.decode("utf-8-sig")))
+capture(hwnd, "original")
+original = Image.open(out / "original.png").convert("RGB")
+bmp = BytesIO()
+original.save(bmp, "BMP")
+dib = bmp.getvalue()[14:]
+key(hwnd, "^{END}")
+key(hwnd, "{ENTER}")
+paste_and_save(hwnd)
+capture(hwnd, "rendered")
+verify_links(path, 1)
 close(proc, hwnd)
 proc, hwnd = open_app()
 capture(hwnd, "reopened")
-key(hwnd, "^s")
-time.sleep(1)
-assert path.read_bytes() == disk, "Saving twice changed the source"
-# Reach the first blank paragraph using the keyboard after reopening.
 left, top, *_ = win32gui.GetWindowRect(hwnd)
 click(coords=(left + 82, top + 112))
-key(hwnd, "^{HOME}")
-key(hwnd, "{DOWN 2}")
-key(hwnd, "채움")
+key(hwnd, "^/")
+time.sleep(1)
+key(hwnd, "^{END}")
+key(hwnd, "{ENTER 2}")
+paste_and_save(hwnd)
+capture(hwnd, "source")
+verify_links(path, 2)
+key(hwnd, "^/")
+time.sleep(0.6)
+key(hwnd, "^n")
+time.sleep(1)
+key(hwnd, "새 문서")
+key(hwnd, "{ENTER}")
+
+
+def paste_in_untitled():
+    clipboard_bitmap()
+    key(hwnd, "^v")
+    for _ in range(50):
+        dialog = win32gui.GetForegroundWindow()
+        if win32gui.GetClassName(dialog) == "#32770":
+            time.sleep(0.5)
+            return dialog
+        time.sleep(0.2)
+    raise RuntimeError("No Save As dialog")
+
+
+dialog = paste_in_untitled()
+key(dialog, "{ESC}")
+time.sleep(1)
+verify_links(path, 2)
+dialog = paste_in_untitled()
+new_folder = out / "new"
+new_folder.mkdir(exist_ok=True)
+target = new_folder / "note.md"
+key(dialog, "^a")
+send_keys(str(target), with_spaces=True, pause=0.03)
+key(dialog, "{ENTER}")
+time.sleep(2)
 key(hwnd, "^s")
 time.sleep(1)
-capture(hwnd, "filled")
-print("After filling the first blank:", repr(path.read_text(encoding="utf-8-sig")))
-assert path.read_bytes() == disk.replace(b"&nbsp;", "채움".encode(), 1)
+capture(hwnd, "new")
+verify_links(target, 1)
 close(proc, hwnd)
-assert disk.count(b"&nbsp;") == 3
-assert "첫 문단" in disk.decode("utf-8-sig")
+print("Verified rendered and source paste, reopen, cancel, Save As and PNG pixels")
