@@ -32,7 +32,7 @@ struct ImageInsertResult {
   bool uploaded = false;
 };
 
-// Clipboard bitmaps always use document-relative PNG files under assets/.
+// Clipboard bitmaps always use document-relative PNG files under <document>.assets/.
 // File picks and drops retain the configured copy, upload and URL policies.
 class ImageInsertionPolicy {
 public:

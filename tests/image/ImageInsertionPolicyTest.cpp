@@ -200,9 +200,9 @@ void testPastedImages() {
   const auto second = resolve(req);
   for (const auto& image : {first, second}) {
     require(image.ok && !image.uploaded, QStringLiteral("Bitmap paste should stay local: ") + image.error);
-    require(image.href.startsWith("assets/") && image.href.endsWith(".png") &&
+    require(image.href.startsWith(QStringLiteral("노트.assets/")) && image.href.endsWith(".png") &&
                 !QUuid::fromString(QFileInfo(image.href).completeBaseName()).isNull(),
-            QStringLiteral("Expected an assets/UUID.png reference: ") + image.href);
+            QStringLiteral("Expected a document-specific PNG reference: ") + image.href);
     const QImage saved(dir.filePath(image.href));
     require(saved.size() == req.pastedImage.size() && saved.pixelColor(0, 0) == QColor(Qt::blue),
             QStringLiteral("PNG must preserve the captured pixels"));
@@ -210,8 +210,14 @@ void testPastedImages() {
   require(first.href != second.href && dir.entryList(QDir::Files).isEmpty(),
           QStringLiteral("Multiple pastes need distinct files and no duplicate next to the document"));
 
+  req.documentPath = dir.filePath("README.md");
+  const auto readme = resolve(req);
+  require(readme.ok && readme.href.startsWith("README.assets/") && QFile::exists(dir.filePath(readme.href)) &&
+              !dir.exists("assets"),
+          QStringLiteral("README.md should have its own README.assets folder"));
+
   req.documentPath = tmp.filePath("blocked.md");
-  QFile blocker(tmp.filePath("assets"));
+  QFile blocker(tmp.filePath("blocked.assets"));
   require(blocker.open(QIODevice::WriteOnly), QStringLiteral("Create blocked asset path"));
   blocker.close();
   const auto blocked = resolve(req);

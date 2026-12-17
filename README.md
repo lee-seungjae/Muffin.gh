@@ -38,8 +38,8 @@ restores these as editable blanks when reopening. The final empty typing positio
 
 Capture an image with **Win+Shift+S**, then press **Ctrl+V** in the rendered or source editor.
 For an untitled document, choose where to save the Markdown file first. Canceling leaves the image unpasted.
-Muffin writes the bitmap directly to `assets/<UUID>.png` beside the document, even if an uploader is configured,
-and inserts `![](assets/<UUID>.png)`. Save the document and commit both files to GitHub.
+For `README.md`, Muffin writes the bitmap directly to `README.assets/<UUID>.png` beside the document, even if an uploader is configured,
+and inserts `![](README.assets/<UUID>.png)`. Save the document and commit both files to GitHub.
 Undo removes the reference and leaves the PNG on disk. Existing image links and file drops keep their normal behavior.
 
 ## Why Muffin

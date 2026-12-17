@@ -166,7 +166,7 @@ ImageInsertResult ImageInsertionPolicy::resolveHref(const ImageInsertRequest& re
       result.error = QStringLiteral("Save the document before pasting an image.");
       return result;
     }
-    const QDir assets(QDir(docDir).filePath(QStringLiteral("assets")));
+    const QDir assets(copyDestination(ImageInsertAction::CopyToFilenameAssets, req.documentPath, settings));
     if (!assets.exists() && !assets.mkpath(QStringLiteral("."))) {
       result.error = QStringLiteral("Could not create the assets folder: %1").arg(assets.path());
       return result;
@@ -176,7 +176,7 @@ ImageInsertResult ImageInsertionPolicy::resolveHref(const ImageInsertRequest& re
       result.error = QStringLiteral("Could not save the clipboard image in %1").arg(assets.path());
       return result;
     }
-    result.href = QStringLiteral("assets/") + QFileInfo(saved).fileName();
+    result.href = QDir(docDir).relativeFilePath(saved);
     result.ok = true;
     return result;
   }
