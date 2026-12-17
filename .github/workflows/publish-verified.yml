@@ -1,0 +1,46 @@
+name: Publish verified Windows portable
+on:
+  push:
+    branches: [gh]
+    paths: [.github/workflows/publish-verified.yml]
+permissions:
+  actions: read
+  contents: write
+jobs:
+  publish:
+    if: github.repository == 'lee-seungjae/Muffin.gh'
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      BUILD: ad68464c7ff103c228023d2e131573ce902c9c2f
+      SHA256: ffc20fe989ae58ab350f151643ae7df282357c296a59ec2545ab86a1b8e7bc5b
+      ZIP: Muffin-0.7.20-gh.1-Windows-x64-portable.zip
+    steps:
+      - name: Verify tested build and archive
+        run: |
+          test "$(gh api repos/$GH_REPO/actions/runs/50156091376 --jq '.head_sha + ":" + .conclusion')" = "$BUILD:success"
+          test "$(gh api repos/$GH_REPO/actions/runs/50162785421 --jq .conclusion)" = success
+          gh api repos/$GH_REPO/actions/artifacts/17167380393/zip > "$ZIP"
+          echo "$SHA256  $ZIP" | sha256sum --check
+          unzip -tq "$ZIP"
+      - name: Publish Windows x64 release
+        run: |
+          cat > notes.md <<'NOTES'
+          Muffin v0.7.20을 기반으로 GitHub README 편집에 맞춘 첫 번째 Windows x64 포터블 릴리스입니다.
+
+          ## 실행 방법
+          아래 Assets에서 **Muffin-0.7.20-gh.1-Windows-x64-portable.zip**을 받아 쓰기 가능한 폴더에 전부 압축 해제한 후 `Muffin.exe`를 실행하세요. 기존 포터블 설정을 유지하려면 앱을 종료한 뒤 기존 `Data` 폴더를 새 실행 파일 옆에 복사하세요.
+
+          ## 주요 변경 사항
+          - 편집 화면에서 Enter는 문단을 나누고 Shift+Enter는 줄을 바꿉니다. 빈 문단도 저장됩니다.
+          - 캡처 이미지는 문서 옆 `문서명.assets` 폴더에 저장됩니다. 문서 이름 변경과 이동, 다른 이름으로 저장 시 폴더와 링크도 함께 처리합니다.
+          - 이미지 크기는 HTML 너비로 저장하며 밑줄과 첨자는 `<ins>`, `<sup>`, `<sub>`를 사용합니다. 형광펜 문법은 비활성화했습니다.
+          - 로컬 파일은 상대 경로를 우선하고 한글 문장부호 주변의 강조 처리를 조정했습니다.
+
+          **이미지 관리 주의** — 자동 저장을 포함한 저장 시 해당 문서가 참조하지 않는 전용 폴더의 이미지를 휴지통으로 보냅니다. 여러 문서가 공유하는 이미지는 별도 폴더에 보관하세요. GitHub에 올릴 때 Markdown 파일과 이미지 폴더를 함께 커밋하세요.
+
+          [Windows 빌드 및 테스트 11개](https://github.com/lee-seungjae/Muffin.gh/actions/runs/50156091376) · [배포 앱 실행 및 GitHub 렌더링 검증](https://github.com/lee-seungjae/Muffin.gh/actions/runs/50162785421)
+          NOTES
+          printf '\nSHA-256 `%s`\n' "$SHA256" >> notes.md
+          gh release create 0.7.20-gh.1 "$ZIP" --target "$BUILD" --title "Muffin 0.7.20-gh.1" --notes-file notes.md --latest
