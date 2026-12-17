@@ -5600,6 +5600,10 @@ Files edited afterward or containing unsaved changes will be skipped.</source>
         <translation>Перенос по одному переводу строки</translation>
     </message>
     <message>
+        <source>Preserve single line breaks on GitHub when saving Markdown</source>
+        <translation>При сохранении Markdown сохранять одиночные переносы строк для GitHub</translation>
+    </message>
+    <message>
         <location filename="../src/app/PrefsMarkdownPage.cpp" line="265"/>
         <source>Render a single line break as a new line. Turn off for strict CommonMark, which joins soft-wrapped lines into one paragraph.</source>
         <translation>Отображать каждый одиночный перевод строки как разрыв строки. Отключите для строгого CommonMark, который объединяет строки с мягким переносом в один абзац.</translation>

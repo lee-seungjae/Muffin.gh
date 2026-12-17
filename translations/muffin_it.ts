@@ -5594,6 +5594,10 @@ I file modificati in seguito o contenenti modifiche non salvate verranno ignorat
         <translation>Interruzione a ogni singolo a capo</translation>
     </message>
     <message>
+        <source>Preserve single line breaks on GitHub when saving Markdown</source>
+        <translation>Mantieni i singoli a capo su GitHub quando salvi in Markdown</translation>
+    </message>
+    <message>
         <location filename="../src/app/PrefsMarkdownPage.cpp" line="265"/>
         <source>Render a single line break as a new line. Turn off for strict CommonMark, which joins soft-wrapped lines into one paragraph.</source>
         <translation>Mostra ogni singolo a capo come una nuova riga. Disattiva per il CommonMark rigoroso, che unisce le righe con ritorno a capo morbido in un unico paragrafo.</translation>

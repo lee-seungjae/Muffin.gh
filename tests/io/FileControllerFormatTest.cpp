@@ -57,6 +57,48 @@ void answerSavePrompt(QMessageBox::StandardButton choice) {
   });
 }
 
+void testGitHubLineBreaks(const QString& path) {
+  const QByteArray input = "첫 줄\n둘째 줄 \n셋째 줄\n\n**bold\ntext**\n\n> quote\n> continued\n\n- item\n  continued\n";
+  const QByteArray expected =
+      "첫 줄  \n둘째 줄  \n셋째 줄\n\n**bold  \ntext**\n\n> quote  \n> continued\n\n- item  \n  continued\n";
+  const QByteArray untouched =
+      "\n# Header\n\n~~~cpp\na\nb\n~~~\n\n| a | b |\n|---|---|\n| 1 | 2 |\n\n"
+      "a  \nb\\\nc<br>\nd\n\n`code\nspan`\n\n$$\nx\ny\n$$\n\n<div>\nx\ny\n</div>\n";
+  FileController controller;
+  auto check = [&](const QString& file, const QByteArray& before, const QByteArray& after) {
+    writeBytes(file, before);
+    DocumentSession session;
+    require(controller.open(session, nullptr, file), QStringLiteral("Open failed"));
+    waitForParse(session);
+    require(controller.save(session, nullptr) == SaveOutcome::Saved, QStringLiteral("Save failed"));
+    require(readBytes(file) == after, QStringLiteral("Unexpected GitHub breaks: ") + QString::fromUtf8(readBytes(file)));
+    require(session.markdownText().toString() == QString::fromUtf8(after).replace("\r\n", "\n"),
+            QStringLiteral("Saved source must match session"));
+  };
+  check(path, input + untouched, expected + untouched);
+  check(path, expected + untouched, expected + untouched);
+  check(path + ".MD", "a\r\nb\r\n", "a  \r\nb\r\n");
+  check(path + ".txt", input, input);
+  QSettings settings;
+  settings.setValue("markdown/githubLineBreaks", false);
+  check(path, input, input);
+  settings.remove("markdown/githubLineBreaks");
+  settings.setValue("markdown/breakOnSingleNewline", false);
+  check(path, input, input);
+  settings.remove("markdown/breakOnSingleNewline");
+
+  writeBytes(path, "start\n\nfirstsecond");
+  DocumentSession edited;
+  require(controller.open(edited, nullptr, path), QStringLiteral("Open edit fixture failed"));
+  waitForParse(edited);
+  require(edited.applyTextEdit(12, 0, QStringLiteral("\n")) != TextEditResult::Rejected,
+          QStringLiteral("Inserting a single newline failed"));
+  for (int i = 0; i < 2; ++i) {
+    require(controller.save(edited, nullptr) == SaveOutcome::Saved, QStringLiteral("Edited save failed"));
+    require(readBytes(path) == "start\n\nfirst  \nsecond", QStringLiteral("Edited break did not round-trip"));
+  }
+}
+
 void testReopenDirtyFile(const QString& path, QMessageBox::StandardButton choice, bool autoSave) {
   writeBytes(path, QByteArrayLiteral("original"));
   DocumentSession session;
@@ -210,6 +252,7 @@ int main(int argc, char** argv) {
   testReopenDirtyFile(dir.filePath(QStringLiteral("reopen.md")), QMessageBox::Discard, false);
   testReopenDirtyFile(dir.filePath(QStringLiteral("reopen.md")), QMessageBox::Cancel, false);
   testReopenDirtyFile(dir.filePath(QStringLiteral("reopen.md")), QMessageBox::Save, true);
+  testGitHubLineBreaks(dir.filePath(QStringLiteral("github.md")));
   testExistingLfFileIgnoresNewFileDefault(dir.filePath(QStringLiteral("lf.md")));
   testDoubleDollarMathSaveRoundTrip(dir.filePath(QStringLiteral("double-dollar.md")));
   testLegacyEncodingRoundTrips(dir.filePath(QStringLiteral("legacy.md")));

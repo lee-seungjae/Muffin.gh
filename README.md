@@ -22,6 +22,16 @@ Muffin is a block-level WYSIWYG Markdown editor built from the ground up in C++ 
 
 </div>
 
+## GitHub line breaks in this fork
+
+**Preferences → Markdown → Preserve single line breaks on GitHub when saving Markdown** is enabled by default.
+When **Break on Single Newline** is on, saving a `.md`, `.markdown`, or `.mdown` file adds two trailing spaces
+where needed to preserve paragraph line breaks on GitHub. This also applies to existing paragraphs and automatic
+saves. Visual wrapping at the window edge does not change the file. Code blocks, tables and blank lines stay intact.
+
+Turn the setting off before saving documents that use single newlines for source wrapping. Disabling it leaves
+existing hard breaks in place. If another editor trims trailing whitespace, exclude Markdown files from that rule.
+
 ## Why Muffin
 
 - **Native, not a web app** — A real C++/Qt desktop application. No bundled Chromium, no Node runtime, no web stack — just a fast cold start and a small memory footprint.

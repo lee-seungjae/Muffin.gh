@@ -5598,6 +5598,10 @@ Dateien, die danach bearbeitet wurden oder ungespeicherte Änderungen enthalten,
         <translation>Bei einzelnen Zeilenumbrüchen umbrechen</translation>
     </message>
     <message>
+        <source>Preserve single line breaks on GitHub when saving Markdown</source>
+        <translation>Beim Speichern von Markdown einzelne Zeilenumbrüche für GitHub beibehalten</translation>
+    </message>
+    <message>
         <location filename="../src/app/PrefsMarkdownPage.cpp" line="265"/>
         <source>Render a single line break as a new line. Turn off for strict CommonMark, which joins soft-wrapped lines into one paragraph.</source>
         <translation>Zeigt einen einzelnen Zeilenumbruch als neue Zeile an. Für strenges CommonMark deaktivieren – dieses fasst weich umbrochene Zeilen zu einem Absatz zusammen.</translation>
