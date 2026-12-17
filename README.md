@@ -34,6 +34,14 @@ Source mode still edits the literal Markdown. When saving Markdown, extra blank 
 between top-level blocks are written as standalone `&nbsp;` lines so GitHub keeps their height. Muffin
 restores these as editable blanks when reopening. The final empty typing position stays unmarked.
 
+## Clipboard screenshots
+
+Capture an image with **Win+Shift+S**, then press **Ctrl+V** in the rendered or source editor.
+For an untitled document, choose where to save the Markdown file first. Canceling leaves the image unpasted.
+Muffin writes the bitmap directly to `assets/<UUID>.png` beside the document, even if an uploader is configured,
+and inserts `![](assets/<UUID>.png)`. Save the document and commit both files to GitHub.
+Undo removes the reference and leaves the PNG on disk. Existing image links and file drops keep their normal behavior.
+
 ## Why Muffin
 
 - **Native, not a web app** — A real C++/Qt desktop application. No bundled Chromium, no Node runtime, no web stack — just a fast cold start and a small memory footprint.

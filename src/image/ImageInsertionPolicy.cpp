@@ -160,28 +160,25 @@ ImageInsertResult ImageInsertionPolicy::resolveHref(const ImageInsertRequest& re
   // 1. Materialize a local file path for the source.
   QString sourcePath = req.sourcePath;
   if (sourcePath.isEmpty() && !req.pastedImage.isNull()) {
-    // An untitled document has no folder yet, so docDir is empty. Don't refuse the
-    // paste (that silently dropped it — the most common "Ctrl+V image does nothing"
-    // report). Mirror Typora's fallback: park the image under the app's roaming data
-    // dir in a dedicated "muffin-user-images" folder until the document is saved
-    // somewhere with a real folder. The href stays absolute in the meantime.
-    QDir saveDir(docDir);
-    if (docDir.isEmpty()) {
-      QString base = ApplicationPaths::dataDirectory();
-      if (base.isEmpty()) { // headless/odd environments: fall back to the OS temp dir.
-        base = ApplicationPaths::temporaryDirectory();
-      }
-      saveDir = QDir(base + QStringLiteral("/muffin-user-images"));
-    }
-    if (!saveDir.exists() && !saveDir.mkpath(QStringLiteral("."))) {
-      result.error = QStringLiteral("no folder to save the pasted image into");
+    // Clipboard pixels are private local assets. Never route them through
+    // upload directives or create a second copy beside the document.
+    if (req.documentPath.isEmpty()) {
+      result.error = QStringLiteral("Save the document before pasting an image.");
       return result;
     }
-    sourcePath = ImageFileOps::savePastedImage(req.pastedImage, saveDir);
-    if (sourcePath.isEmpty()) {
-      result.error = QStringLiteral("could not save the pasted image");
+    const QDir assets(QDir(docDir).filePath(QStringLiteral("assets")));
+    if (!assets.exists() && !assets.mkpath(QStringLiteral("."))) {
+      result.error = QStringLiteral("Could not create the assets folder: %1").arg(assets.path());
       return result;
     }
+    const auto saved = ImageFileOps::savePastedImage(req.pastedImage, assets);
+    if (saved.isEmpty()) {
+      result.error = QStringLiteral("Could not save the clipboard image in %1").arg(assets.path());
+      return result;
+    }
+    result.href = QStringLiteral("assets/") + QFileInfo(saved).fileName();
+    result.ok = true;
+    return result;
   }
   if (sourcePath.isEmpty()) {
     result.error = QStringLiteral("no image source");

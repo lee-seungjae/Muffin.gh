@@ -147,6 +147,25 @@ bool ClipboardController::cut() {
   return inputController_->deleteSelection();
 }
 
+QString ClipboardController::markdownForPastedImage(const QImage& image) {
+  if (image.isNull() || !ctx_.hasSession() || !ctx_.session->isEditingAllowed())
+    return {};
+  if (ctx_.session->filePath().isEmpty())
+    emit imagePasteNeedsDocument();
+  if (ctx_.session->filePath().isEmpty() || !ctx_.session->isEditingAllowed())
+    return {}; // Save As was canceled or failed.
+  ImageInsertRequest req;
+  req.pastedImage = image;
+  req.documentPath = ctx_.session->filePath();
+  QSettings settings;
+  const auto result = ImageInsertionPolicy::resolveHref(req, settings, nullptr);
+  if (!result.ok) {
+    emit imagePasteFailed(result.error);
+    return {};
+  }
+  return image_syntax::markdownImage({}, result.href);
+}
+
 bool ClipboardController::paste() {
   if (!ctx_.hasSession() || !ctx_.session->isEditingAllowed())
     return false;
@@ -176,19 +195,12 @@ bool ClipboardController::paste() {
     if (!markdown.isEmpty())
       return inputController_->insertText(markdown, /*deferThematicBreak=*/false);
   }
-  // A genuine bitmap still follows the user's image insertion policy.
-  if (mimeData && mimeData->hasImage() && ctx_.hasSession()) {
-    const QImage image = qvariant_cast<QImage>(mimeData->imageData());
+  if (mimeData->hasImage()) {
+    // Copy before opening Save As, which may change clipboard ownership.
+    const auto image = QApplication::clipboard()->image();
     if (!image.isNull()) {
-      muffin::ImageInsertRequest req;
-      req.pastedImage = image;
-      req.documentPath = ctx_.session->filePath();
-      req.documentText = ctx_.session->markdownText().toString();
-      QSettings settings;
-      const muffin::ImageInsertResult res = muffin::ImageInsertionPolicy::resolveHref(req, settings, nullptr);
-      if (res.ok) {
-        return inputController_->insertText(image_syntax::markdownImage(QStringLiteral("image"), res.href));
-      }
+      const auto markdown = markdownForPastedImage(image);
+      return !markdown.isEmpty() && inputController_->insertText(markdown);
     }
   }
 

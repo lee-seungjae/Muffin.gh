@@ -22,11 +22,16 @@ public:
   bool copy();
   bool cut();
   bool paste();
+  QString markdownForPastedImage(const QImage& image);
   bool copyAsPlainText();
   bool copyAsMarkdown();
   bool copyAsHtml();
   bool pasteAsPlainText();
   static bool copyPlainText(const QString& text);
+
+signals:
+  void imagePasteNeedsDocument();
+  void imagePasteFailed(const QString& message);
 
 private:
   InputController* inputController_ = nullptr;

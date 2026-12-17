@@ -98,6 +98,7 @@ public:
   void selectLine();
   void selectWord();
 
+  void paste();
   void insertText(const QString& text);
   void toggleInlineMarkup(const QString& prefix, const QString& suffix);
   void replaceAllWithUndo(const QString& text);
@@ -146,6 +147,7 @@ public:
   QVariant inputMethodQuery(Qt::InputMethodQuery query) const override;
 
 signals:
+  void imagePasteRequested(const QImage& image);
   void cursorPositionChanged(int line, int column);
   void editApplied();
 

@@ -8,7 +8,7 @@
 #include "editor/ResourceUrl.h"
 
 #include <QCoreApplication>
-#include <QDateTime>
+#include <QUuid>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
@@ -293,11 +293,13 @@ QString muffin::ImageFileOps::savePastedImage(const QImage& image, const QDir& d
   if (image.isNull() || !destDir.exists()) {
     return {};
   }
-  // Typora-style name: image-<YYYYMMDDHHmmssmmm>.png (e.g. image-20260624040509881.png).
-  const QString fileName =
-      QStringLiteral("image-%1.png").arg(QDateTime::currentDateTime().toString(QStringLiteral("yyyyMMddHHmmsszzz")));
+  const QString fileName = QUuid::createUuid().toString(QUuid::WithoutBraces) + QStringLiteral(".png");
   const QString filePath = destDir.filePath(fileName);
-  if (!image.save(filePath, "PNG")) {
+  QFile file(filePath);
+  if (!file.open(QIODevice::WriteOnly | QIODevice::NewOnly))
+    return {};
+  if (!image.save(&file, "PNG") || !file.flush()) {
+    file.remove();
     return {};
   }
   return filePath;

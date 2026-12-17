@@ -193,6 +193,11 @@ muffin::DocumentTab::DocumentTab(QWidget* parent)
   });
   connect(viewSplitter, &QSplitter::splitterMoved, this, [this] { splitSizes_ = viewSplitter->sizes(); });
   auto* sourceView = editor->findChild<VirtualSourceEdit*>();
+  connect(sourceView, &VirtualSourceEdit::imagePasteRequested, this, [this](const QImage& image) {
+    const auto markdown = editorController.clipboardController().markdownForPastedImage(image);
+    if (!markdown.isEmpty())
+      editor->insertText(markdown);
+  });
   for (auto* target : {static_cast<QWidget*>(sourceView), static_cast<QWidget*>(renderView), sourceView->viewport(),
                        renderView->viewport(), static_cast<QWidget*>(sourceView->verticalScrollBar()),
                        static_cast<QWidget*>(renderView->verticalScrollBar())})

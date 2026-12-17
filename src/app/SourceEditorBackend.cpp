@@ -46,8 +46,7 @@ void SourceEditorBackend::copy() {
 }
 
 void SourceEditorBackend::paste() {
-  if (!editor_->isReadOnly())
-    editor_->insertText(QApplication::clipboard()->text());
+  editor_->paste();
 }
 
 void SourceEditorBackend::deleteRange(DeleteTarget target) {
@@ -147,7 +146,8 @@ void SourceEditorBackend::copyAsHtml() {
 }
 
 void SourceEditorBackend::pasteAsPlainText() {
-  paste();
+  if (!editor_->isReadOnly())
+    editor_->insertText(QApplication::clipboard()->text());
 }
 void SourceEditorBackend::toggleBold() {
   editor_->toggleInlineMarkup(QStringLiteral("**"), QStringLiteral("**"));

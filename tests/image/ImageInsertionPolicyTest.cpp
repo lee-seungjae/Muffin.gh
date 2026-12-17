@@ -13,6 +13,7 @@
 #include <QSettings>
 #include <QString>
 #include <QTemporaryDir>
+#include <QUuid>
 
 #include <cstdlib>
 
@@ -177,35 +178,44 @@ void testYamlDirectiveWithoutSettingDoesNotForceUpload() {
           QStringLiteral("Without allowYamlUpload the directive must be ignored, got '%1'").arg(res.href));
 }
 
-void testPastedImageIntoUntitledDocument() {
-  // Regression: an untitled document (empty documentPath → no folder) used to make
-  // resolveHref return ok=false, so ClipboardController::paste() silently dropped the
-  // image. It must now fall back to a writable cache dir and still produce an href.
-  QSettings().setValue(QStringLiteral("image/insertAction"),
-                       static_cast<int>(muffin::ImageInsertAction::CopyToCurrentFolder));
-
-  QImage pasted(1, 1, QImage::Format_RGB32);
-  pasted.fill(Qt::blue);
+void testPastedImages() {
+  QTemporaryDir tmp;
+  require(tmp.isValid(), QStringLiteral("temp dir"));
+  QDir dir(tmp.path());
+  require(dir.mkdir(QStringLiteral("한글 문서")) && dir.cd(QStringLiteral("한글 문서")),
+          QStringLiteral("document directory"));
 
   muffin::ImageInsertRequest req;
-  req.pastedImage = pasted;
-  req.documentPath = QString(); // untitled document
-  const auto res = resolve(req);
-  require(res.ok,
-          QStringLiteral("pasting an image into an untitled document should succeed (error: %1)").arg(res.error));
-  require(!res.href.isEmpty(), QStringLiteral("the pasted-image href must not be empty"));
-  // Untitled → parked under the app's "muffin-user-images" folder, Typora-style name.
-  require(res.href.contains(QStringLiteral("muffin-user-images")),
-          QStringLiteral("untitled-doc image should live under muffin-user-images, href='%1'").arg(res.href));
-  require(QFileInfo(res.href).fileName().startsWith(QStringLiteral("image-")),
-          QStringLiteral("pasted image should use the image-<timestamp> name, got '%1'")
-              .arg(QFileInfo(res.href).fileName()));
-  require(QFile::exists(res.href),
-          QStringLiteral("the pasted image should have been saved and referenced by an existing file, href='%1'")
-              .arg(res.href));
-  if (muffin::ApplicationPaths::isPortable())
-    require(QFileInfo(res.href).absoluteFilePath().startsWith(muffin::ApplicationPaths::dataDirectory() + "/"),
-            QStringLiteral("unsaved portable images must not escape to the installed profile"));
+  req.pastedImage = QImage(3, 2, QImage::Format_ARGB32);
+  req.pastedImage.fill(Qt::blue);
+  require(!resolve(req).ok, QStringLiteral("Untitled documents must first choose a save location"));
+
+  QSettings settings;
+  settings.setValue("image/insertAction", static_cast<int>(muffin::ImageInsertAction::Upload));
+  settings.setValue("image/allowYamlUpload", true);
+  settings.setValue("image/addLeadingSlash", true);
+  req.documentText = QStringLiteral("---\nmuffin-image-upload: true\n---\n");
+  req.documentPath = dir.filePath(QStringLiteral("노트.md"));
+  const auto first = resolve(req);
+  const auto second = resolve(req);
+  for (const auto& image : {first, second}) {
+    require(image.ok && !image.uploaded, QStringLiteral("Bitmap paste should stay local: ") + image.error);
+    require(image.href.startsWith("assets/") && image.href.endsWith(".png") &&
+                !QUuid::fromString(QFileInfo(image.href).completeBaseName()).isNull(),
+            QStringLiteral("Expected an assets/UUID.png reference: ") + image.href);
+    const QImage saved(dir.filePath(image.href));
+    require(saved.size() == req.pastedImage.size() && saved.pixelColor(0, 0) == QColor(Qt::blue),
+            QStringLiteral("PNG must preserve the captured pixels"));
+  }
+  require(first.href != second.href && dir.entryList(QDir::Files).isEmpty(),
+          QStringLiteral("Multiple pastes need distinct files and no duplicate next to the document"));
+
+  req.documentPath = tmp.filePath("blocked.md");
+  QFile blocker(tmp.filePath("assets"));
+  require(blocker.open(QIODevice::WriteOnly), QStringLiteral("Create blocked asset path"));
+  blocker.close();
+  const auto blocked = resolve(req);
+  require(!blocked.ok && blocked.href.isEmpty() && !blocked.error.isEmpty(), QStringLiteral("Failed paste must not link"));
 }
 
 } // namespace
@@ -252,7 +262,7 @@ int main(int argc, char** argv) {
   for (const QString& k : imageKeys) {
     QSettings().remove(k);
   }
-  testPastedImageIntoUntitledDocument();
+  testPastedImages();
   for (const QString& k : imageKeys) {
     QSettings().remove(k);
   }
@@ -263,6 +273,6 @@ int main(int argc, char** argv) {
   marker.close();
   QString error;
   require(muffin::ApplicationPaths::initialize(portable.filePath("Muffin.exe"), &error), error);
-  testPastedImageIntoUntitledDocument();
+  testPastedImages();
   return 0;
 }

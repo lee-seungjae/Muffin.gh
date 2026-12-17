@@ -32,12 +32,8 @@ struct ImageInsertResult {
   bool uploaded = false;
 };
 
-// Centralizes the "what happens when an image is inserted" decision so every entry
-// point (clipboard paste, Insert-Local-Image dialog, drag-drop) applies the same
-// rules: the configured ImageInsertAction, the applyToLocal/applyToNetwork gates,
-// the frontmatter upload override, and the path-formatting checkboxes. Performs
-// the file-copy / network-download / uploader side effects. tr()-free — callers
-// own user-facing messages, so this unit stays out of MUFFIN_TRANSLATABLE_SOURCES.
+// Clipboard bitmaps always use document-relative PNG files under assets/.
+// File picks and drops retain the configured copy, upload and URL policies.
 class ImageInsertionPolicy {
 public:
   static ImageInsertResult resolveHref(const ImageInsertRequest& request, QSettings& settings, QWidget* parent);

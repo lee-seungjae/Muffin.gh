@@ -42,6 +42,7 @@ public:
   void selectLine();
   void selectWord();
 
+  void paste();
   void insertText(const QString& text);
   void toggleInlineMarkup(const QString& prefix, const QString& suffix);
   // Batch replacement preserves the previous selection in the source undo record.

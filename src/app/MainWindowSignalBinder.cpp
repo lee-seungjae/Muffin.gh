@@ -247,6 +247,13 @@ void muffin::MainWindow::connectSessionSignals(DocumentTab* tab) {
           [this, tab] { confirmPendingFileOpen(tab); });
   connect(tab->openConfirmation, &FileOpenConfirmation::canceled, tab->windowConnections,
           [this, tab] { cancelPendingFileOpen(tab); });
+  auto& clipboard = tab->editorController.clipboardController();
+  connect(&clipboard, &ClipboardController::imagePasteNeedsDocument, tab->windowConnections, [this, tab] {
+    if (tab->fileController.save(tab->session, this, defaultSaveDirectory()) == SaveOutcome::Saved)
+      addRecentFile(tab->session.filePath());
+  });
+  connect(&clipboard, &ClipboardController::imagePasteFailed, tab->windowConnections,
+          [this](const QString& message) { statusBar()->showMessage(message, 6000); });
   tab->fileController.setPathAvailableCheck([this, tab](const QString& path) {
     if (!isPathOpen(path, &tab->session)) {
       return true;

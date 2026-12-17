@@ -20,6 +20,7 @@
 #include <QAccessible>
 #include <QAccessibleEvent>
 #include <QClipboard>
+#include <QImage>
 #include <QContextMenuEvent>
 #include <QCoreApplication>
 #include <QDragEnterEvent>
@@ -606,6 +607,21 @@ bool VirtualSourceEdit::applyEdit(qsizetype start, qsizetype end, const QString&
   }
   viewport()->update();
   return true;
+}
+
+void VirtualSourceEdit::paste() {
+  if (isReadOnly())
+    return;
+  auto* clipboard = QApplication::clipboard();
+  const auto* mime = clipboard->mimeData();
+  if (mime && mime->hasImage() && !mime->hasText() && !mime->hasUrls()) {
+    const auto image = clipboard->image();
+    if (!image.isNull()) {
+      emit imagePasteRequested(image);
+      return;
+    }
+  }
+  insertText(clipboard->text());
 }
 
 void VirtualSourceEdit::insertText(const QString& text) {
@@ -1423,8 +1439,7 @@ void VirtualSourceEdit::keyPressEvent(QKeyEvent* event) {
       applyEdit(selectionStart(), selectionEnd(), {}, true);
     }
   } else if (shortcuts.matches(*event, QStringLiteral("edit.paste"), QKeySequence::Paste)) {
-    if (!isReadOnly())
-      insertText(QApplication::clipboard()->text());
+    paste();
   } else if (shortcuts.matches(*event, QStringLiteral("edit.undo"), QKeySequence::Undo)) {
     undo();
   } else if (shortcuts.matches(*event, QStringLiteral("edit.redo"), QKeySequence::Redo)) {
@@ -1760,7 +1775,7 @@ void VirtualSourceEdit::contextMenuEvent(QContextMenuEvent* event) {
       QApplication::clipboard()->setText(selectedText());
   });
   QAction* pasteAction = menu.addAction(QCoreApplication::translate("muffin::VirtualSourceEdit", "Paste"), this,
-                                        [this] { insertText(QApplication::clipboard()->text()); });
+                                        [this] { paste(); });
   cutAction->setEnabled(hasSelection());
   copyAction->setEnabled(hasSelection());
   if (isReadOnly()) {

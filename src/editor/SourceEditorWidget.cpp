@@ -83,6 +83,10 @@ void muffin::SourceEditorWidget::selectLine() {
 void muffin::SourceEditorWidget::selectWord() {
   editor_->selectWord();
 }
+void muffin::SourceEditorWidget::paste() {
+  editor_->paste();
+}
+
 void muffin::SourceEditorWidget::insertText(const QString& text) {
   editor_->insertText(text);
 }
