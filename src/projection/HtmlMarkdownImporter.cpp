@@ -161,7 +161,8 @@ bool normalize(HtmlBox& box, int depth, bool literal) {
                         : QFont::StyleNormal;
   const bool inlineWrapper = tag == HtmlTag::Anchor || style.fontWeight == QFont::Bold ||
                              style.fontStyle == QFont::StyleItalic || tag == HtmlTag::Strikethrough ||
-                             tag == HtmlTag::Del || tag == HtmlTag::Underline || tag == HtmlTag::Ins;
+                             tag == HtmlTag::Del || tag == HtmlTag::Underline || tag == HtmlTag::Ins ||
+                             tag == HtmlTag::Sub || tag == HtmlTag::Sup;
   if (!literalChildren && inlineWrapper && containsBlocks(box)) {
     const InlineWrapper wrapper{isBlock(tag) ? HtmlTag::Span : tag, box.href(), box.cssInlineStyle};
     if (!isBlock(tag))
@@ -346,6 +347,10 @@ MarkdownFragment convert(const HtmlBox& box, int depth) {
     text = wrap(text, "~~", "~~");
   if (tag == HtmlTag::Underline || tag == HtmlTag::Ins)
     text = wrap(text, "<u>", "</u>");
+  if (tag == HtmlTag::Sub)
+    text = wrap(text, "<sub>", "</sub>");
+  if (tag == HtmlTag::Sup)
+    text = wrap(text, "<sup>", "</sup>");
   if (tag == HtmlTag::BlockQuote) {
     text = text.trimmed();
     text.replace('\n', QStringLiteral("\n> "));

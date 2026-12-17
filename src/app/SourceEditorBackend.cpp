@@ -167,6 +167,12 @@ void SourceEditorBackend::toggleInlineMath() {
 void SourceEditorBackend::toggleUnderline() {
   editor_->toggleInlineMarkup(QStringLiteral("<u>"), QStringLiteral("</u>"));
 }
+void SourceEditorBackend::toggleSubscript() {
+  editor_->toggleInlineMarkup(QStringLiteral("<sub>"), QStringLiteral("</sub>"));
+}
+void SourceEditorBackend::toggleSuperscript() {
+  editor_->toggleInlineMarkup(QStringLiteral("<sup>"), QStringLiteral("</sup>"));
+}
 void SourceEditorBackend::insertLink() {
   const auto start = editor_->selectionStart();
   const QString selected = editor_->selectedText();

@@ -46,6 +46,8 @@ public:
   void toggleStrikethrough() override;
   void toggleInlineMath() override;
   void toggleUnderline() override;
+  void toggleSubscript() override;
+  void toggleSuperscript() override;
   void insertLink() override;
   void insertImage() override;
   void clearFormatting() override;

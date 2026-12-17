@@ -137,6 +137,28 @@ void answerSavePrompt(QMessageBox::StandardButton choice) {
   });
 }
 
+void testGithubScripts(const QString& path) {
+  FileController controller;
+  DocumentSession session;
+  const QByteArray suffix = "\n\n~~strike~~ ==literal== `H~2~O x^2^`\n\n~~~\nx^2^\n~~~";
+  const QByteArray source = "한글 H~2~O x^2^" + suffix;
+  writeBytes(path, source);
+  require(controller.open(session, nullptr, path), "Open script fixture");
+  waitForParse(session);
+  require(controller.save(session, nullptr) == SaveOutcome::Saved && readBytes(path) == source,
+          "Disabled shorthand stays literal");
+  auto options = session.parseOptions();
+  options.enableSubscript = options.enableSuperscript = true;
+  session.setParseOptions(options);
+  waitForParse(session);
+  const QByteArray expected = "한글 H<sub>2</sub>O x<sup>2</sup>" + suffix;
+  for (int i = 0; i < 2; ++i) {
+    require(controller.save(session, nullptr) == SaveOutcome::Saved && readBytes(path) == expected,
+            "Save script HTML once without changing strikeout or code");
+    require(session.markdownText().toString().toUtf8() == expected, "Editor and file agree on HTML tags");
+  }
+}
+
 void testBlankParagraphs(const QString& path) {
   FileController controller;
   for (const int count : {1, 2, 3, 10}) {
@@ -328,6 +350,7 @@ int main(int argc, char** argv) {
   testReopenDirtyFile(dir.filePath(QStringLiteral("reopen.md")), QMessageBox::Discard, false);
   testReopenDirtyFile(dir.filePath(QStringLiteral("reopen.md")), QMessageBox::Cancel, false);
   testReopenDirtyFile(dir.filePath(QStringLiteral("reopen.md")), QMessageBox::Save, true);
+  testGithubScripts(dir.filePath("scripts.md"));
   testDocumentAssets();
   testUnusedImages();
   testBlankParagraphs(dir.filePath(QStringLiteral("blank.md")));

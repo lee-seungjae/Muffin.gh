@@ -400,7 +400,7 @@ void testSerializeSourceReadsSettings() {
   s.setValue(QStringLiteral("markdown/highlight"), true);
   s.setValue(QStringLiteral("markdown/renderEmoji"), false);
   const QString out = muffin::MarkdownHtmlSerializer::serializeSource(QStringLiteral("==x== :smile:"));
-  require(out.contains(QStringLiteral("<mark>x</mark>")), QStringLiteral("serializeSource honors markdown/highlight"));
+  require(out.contains(QStringLiteral("==x==")), QStringLiteral("Legacy highlight settings stay disabled"));
   require(out.contains(QStringLiteral(":smile:")), QStringLiteral("serializeSource honors markdown/renderEmoji=off"));
   s.setValue(QStringLiteral("markdown/highlight"), false);
   s.setValue(QStringLiteral("markdown/renderEmoji"), true);

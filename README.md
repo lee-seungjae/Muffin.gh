@@ -34,6 +34,16 @@ Source mode still edits the literal Markdown. When saving Markdown, extra blank 
 between top-level blocks are written as standalone `&nbsp;` lines so GitHub keeps their height. Muffin
 restores these as editable blanks when reopening. The final empty typing position stays unmarked.
 
+## GitHub formatting
+
+Use **Format → Superscript** and **Format → Subscript** to insert `<sup>` and `<sub>` in either editor.
+When the corresponding Markdown extensions are enabled, saving also converts parsed `x^2^` and
+`H~2~O` to HTML. Both shorthand extensions default to off. Highlight syntax (`==text==`) stays literal.
+
+Image resizing writes an HTML width in CSS pixels, e.g. `width="400"` for 50% of an 800-pixel image.
+If the original size is unavailable, a percentage width is relative to the container. Resetting
+to 100% removes the dimensions. Legacy zoom styles are read until the image is resized.
+
 ## Clipboard screenshots
 
 Capture an image with **Win+Shift+S**, then press **Ctrl+V** in the rendered or source editor.
@@ -103,7 +113,7 @@ The curve measures the time from opening the Markdown file until the first viewp
 - **Focus mode** (`F8`) — Dim all blocks except the active one, so you can concentrate on what you're writing.
 - **Typewriter mode** (`F9`) — Keep the cursor vertically centered with smooth animated scrolling that feels like paper.
 - **Smart punctuation** — Curl straight quotes, turn `--`/`---` into en/em dashes, and `...` into an ellipsis as you type. An optional render-only mode beautifies punctuation without touching your Markdown source.
-- **Extended Markdown** — GitHub-style alerts (`[!NOTE]`, `[!TIP]`, `[!WARNING]`, …), `==highlight==`, `~subscript~`, `^superscript^`, Setext headings, and `\[ ... \]` LaTeX math blocks.
+- **Extended Markdown** — GitHub-style alerts (`[!NOTE]`, `[!TIP]`, `[!WARNING]`, …), `~subscript~`, `^superscript^`, Setext headings, and `\[ ... \]` LaTeX math blocks.
 - **Spell checking** — Nuspell-powered spell checking with misspelling underlines in both render and source modes, a right-click suggestion menu, ignore-word support, and bundled dictionaries for 11 languages.
 - **Emoji autocomplete** — Type `:` followed by a shortcode to open a popup emoji picker backed by a bundled dataset, then accept with `Tab`; enabled by default while typing.
 - **Editable tables** — Add, resize, align, and delete rows and columns inline. Insert tables via a configurable dialog.

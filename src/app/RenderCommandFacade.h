@@ -114,10 +114,10 @@ public:
   // image path); the session's own edit functions are not for use outside the editor.
   bool replaceSourceRange(const QString& label, qsizetype start, qsizetype length, const QString& text);
 
-  // Zoom percent encoded in the image's style="zoom:N%" (100 when none). For the resize
+  // Zoom percent from the width attribute or a legacy style. For the resize
   // radio group's checked state.
   int currentImageZoomPercent() const;
-  // Resize the image under the cursor to `percent` by editing its style="zoom:N%;"
+  // Resize the image under the cursor to `percent` by editing its width attribute
   // (markdown images are promoted to <img> when a non-100 zoom is needed).
   bool setImageZoomAtCursor(int percent);
   // Convert the image under the cursor between markdown ![](src) and HTML <img>.

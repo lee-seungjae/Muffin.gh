@@ -262,6 +262,8 @@ void testFormattingPreservesSelectionThroughRepeatedToggles() {
                           {&StylizeController::toggleCode, QStringLiteral("`"), QStringLiteral("`")},
                           {&StylizeController::toggleStrikethrough, QStringLiteral("~~"), QStringLiteral("~~")},
                           {&StylizeController::toggleInlineMath, QStringLiteral("$"), QStringLiteral("$")},
+                          {&StylizeController::toggleSubscript, QStringLiteral("<sub>"), QStringLiteral("</sub>")},
+                          {&StylizeController::toggleSuperscript, QStringLiteral("<sup>"), QStringLiteral("</sup>")},
                           {&StylizeController::toggleUnderline, QStringLiteral("<u>"), QStringLiteral("</u>")}};
   for (const auto& style : styles) {
     for (int fixture = 0; fixture < 4; ++fixture) {

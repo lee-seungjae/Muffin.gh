@@ -38,26 +38,12 @@ QString replaceSource(const QString& source, const QString& replacement);
 // Construct a Markdown image with a literal alt label and a URL-safe destination.
 QString markdownImage(const QString& alt, const QString& href, const QString& title = QString());
 
-/// Zoom percent encoded in a `style="zoom:N%"` declaration. Returns 100 when the
-/// snippet carries no zoom (or an unparseable one) — i.e. the natural size.
-int zoomPercent(const QString& source);
+/// GitHub-compatible HTML width, with legacy CSS zoom accepted on read.
+int zoomPercent(const QString& source, qreal naturalWidth = 0);
+qreal zoomFactor(const QString& source, qreal naturalWidth = 0, qreal containerWidth = 0);
 
-/// `zoomPercent() / 100.0`. Convenience for the renderer.
-qreal zoomFactor(const QString& source);
-
-/// Produce the new source for a single image after setting its zoom to `percent`.
-///
-/// Semantics (matches the "resize = edit style=\"zoom:N%;\"" model):
-///  - A markdown image forced to a non-100 zoom is rewritten as an
-///    `<img src="..." alt="..." style="zoom:N%;">` tag (markdown cannot encode zoom).
-///  - An `<img>` tag has its `zoom` declaration added, replaced, or removed in place;
-///    any other style declarations and attributes are preserved.
-///  - `percent == 100` removes the zoom declaration but does not otherwise change the
-///    syntax form (use toMarkdown() to convert an `<img>` back to markdown explicitly).
-///
-/// Returns the input unchanged when it is not a recognized image, or when nothing
-/// would change.
-QString setZoom(const QString& source, int percent);
+/// Write a pixel width relative to the original image. Reset removes sizing.
+QString setZoom(const QString& source, int percent, qreal naturalWidth = 0);
 
 /// Convert an `<img ...>` tag to standard markdown `![alt](src)`. Returns the input
 /// unchanged for markdown sources or non-images.

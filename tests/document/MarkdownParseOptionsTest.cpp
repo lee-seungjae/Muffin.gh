@@ -182,7 +182,7 @@ void testMarkdownParseOptionsStrictModeDoesNotOverrideSwitches() {
   require(!opts.relaxedInlineMath, "relaxedInlineMath=false should flow through markdownParseOptions");
   require(opts.enableAutolink, "strict mode must NOT disable explicitly-enabled autolinks");
   require(opts.enableSubscript, "strict mode must NOT disable explicitly-enabled subscript");
-  require(opts.enableHighlight, "strict mode must NOT disable explicitly-enabled highlight");
+  require(!opts.enableHighlight, "GitHub mode ignores legacy highlight settings");
 
   // And with strictMode off, an explicit inlineMath=false is honored.
   QSettings().setValue(QStringLiteral("markdown/strictMode"), false);

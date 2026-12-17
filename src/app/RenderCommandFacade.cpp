@@ -5,6 +5,8 @@
 #include "document/MarkdownNode.h"
 #include "editor/EditorController.h"
 #include "editor/SelectionController.h"
+#include "editor/ResourceUrl.h"
+#include "render/ImageLoader.h"
 
 #include <QLoggingCategory>
 
@@ -13,6 +15,16 @@ namespace {
 
 Q_LOGGING_CATEGORY(renderCommandLog, "muffin.renderCommands", QtWarningMsg)
 Q_LOGGING_CATEGORY(renderCommandDetailPerf, "muffin.perf.detail", QtWarningMsg)
+
+qreal naturalImageWidth(const QString& source, const DocumentSession& session) {
+  const auto src = image_syntax::parse(source).src;
+  if (src.isEmpty())
+    return 0;
+  const auto url = resolvedUrlForDocumentResource(src, session.filePath());
+  const auto key = url.toString(QUrl::FullyEncoded);
+  auto& loader = ImageLoader::instance();
+  return (url.isLocalFile() ? loader.image(key) : loader.cached(key)).deviceIndependentSize().width();
+}
 
 } // namespace
 
@@ -381,7 +393,7 @@ int RenderCommandFacade::currentImageZoomPercent() const {
     return 100;
   }
   const QString source = session->markdownText().mid(start, end - start);
-  return image_syntax::zoomPercent(source);
+  return image_syntax::zoomPercent(source, naturalImageWidth(source, *session));
 }
 
 bool RenderCommandFacade::replaceSourceRange(const QString& label, qsizetype start, qsizetype length,
@@ -418,8 +430,9 @@ bool RenderCommandFacade::replaceImageUnderCursor(const std::function<QString(co
 }
 
 bool RenderCommandFacade::setImageZoomAtCursor(int percent) {
-  return replaceImageUnderCursor([percent](const QString& s) { return image_syntax::setZoom(s, percent); },
-                                 "setImageZoom");
+  return replaceImageUnderCursor([this, percent](const QString& source) {
+    return image_syntax::setZoom(source, percent, naturalImageWidth(source, *editorController_.session()));
+  }, "setImageZoom");
 }
 
 bool RenderCommandFacade::convertImageAtCursorToHtml() {

@@ -212,7 +212,6 @@ muffin::PrefsMarkdownPage::PrefsMarkdownPage(QWidget* parent) : PreferencesPage(
   connect(inlineMathCheck_, &QCheckBox::toggled, relaxedInlineMathCheck_, &QWidget::setEnabled);
   wireBoolSetting(subscriptCheck_, QStringLiteral("markdown/subscript"));
   wireBoolSetting(superscriptCheck_, QStringLiteral("markdown/superscript"));
-  wireBoolSetting(highlightCheck_, QStringLiteral("markdown/highlight"));
   wireBoolSetting(renderEmojiCheck_, QStringLiteral("markdown/renderEmoji"));
   wireBoolSetting(alertBoxCheck_, QStringLiteral("markdown/alertBox"));
   wireBoolSetting(diagramsCheck_, QStringLiteral("markdown/diagrams"));
@@ -322,7 +321,8 @@ void muffin::PrefsMarkdownPage::loadSettings() {
   relaxedInlineMathCheck_->setEnabled(inlineMathCheck_->isChecked());
   loadCheck(subscriptCheck_, QStringLiteral("markdown/subscript"), false);
   loadCheck(superscriptCheck_, QStringLiteral("markdown/superscript"), false);
-  loadCheck(highlightCheck_, QStringLiteral("markdown/highlight"), false);
+  highlightCheck_->setChecked(false);
+  highlightCheck_->setEnabled(false);
   loadCheck(renderEmojiCheck_, QStringLiteral("markdown/renderEmoji"), true);
   loadCheck(alertBoxCheck_, QStringLiteral("markdown/alertBox"), true);
   loadCheck(diagramsCheck_, QStringLiteral("markdown/diagrams"), true);

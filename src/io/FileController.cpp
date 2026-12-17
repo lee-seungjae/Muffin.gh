@@ -13,6 +13,7 @@
 #include <QFileDialog>
 #include <QFileInfo>
 #include <QHash>
+#include <QMap>
 #include <QMessageBox>
 #include <QSaveFile>
 #include <QStringConverter>
@@ -57,6 +58,51 @@ QString mapEmptyParagraphs(const QString& text, const muffin::MarkdownNode& root
   if (copied == 0 && result.isEmpty())
     return text;
   result += source.mid(copied);
+  return result;
+}
+
+// Convert only delimiters identified by the parser. A global substitution
+// would also change strikeout, math, escaped characters and code examples.
+QString githubScripts(const QString& text, const muffin::ParseOptions& options) {
+  if ((!options.enableSubscript || !text.contains('~')) &&
+      (!options.enableSuperscript || !text.contains('^')))
+    return text;
+  muffin::CmarkGfmParser parser;
+  const auto parsed = parser.parseDocument(text, options);
+  if (!parsed.root || !parsed.diagnostics.isEmpty())
+    return text;
+  QMap<qsizetype, QString> replacements;
+  const auto inlines = [&](auto&& self, const QVector<muffin::InlineNode>& nodes, qsizetype base) -> void {
+    for (const auto& node : nodes) {
+      const bool sub = node.type() == muffin::InlineType::Subscript;
+      if (sub || node.type() == muffin::InlineType::Superscript) {
+        const auto open = base + node.openMarkerRange().start;
+        const auto close = base + node.closeMarkerRange().start;
+        const auto marker = sub ? '~' : '^';
+        if (open >= 0 && close > open && close < text.size() && text.at(open) == marker && text.at(close) == marker) {
+          replacements.insert(open, sub ? "<sub>" : "<sup>");
+          replacements.insert(close, sub ? "</sub>" : "</sup>");
+        }
+      }
+      self(self, node.children(), base);
+    }
+  };
+  const auto visit = [&](auto&& self, const muffin::MarkdownNode& node) -> void {
+    inlines(inlines, node.inlines(), node.inlineAbsoluteDelta());
+    for (const auto& child : node.children())
+      self(self, *child);
+  };
+  visit(visit, *parsed.root);
+  if (replacements.isEmpty())
+    return text;
+  QString result;
+  qsizetype offset = 0;
+  for (auto it = replacements.cbegin(); it != replacements.cend(); ++it) {
+    result += QStringView(text).mid(offset, it.key() - offset);
+    result += it.value();
+    offset = it.key() + 1;
+  }
+  result += QStringView(text).mid(offset);
   return result;
 }
 
@@ -640,20 +686,21 @@ bool muffin::FileController::writeTextFile(const QString& path, const DocumentSe
           }
         }
 
-        // Apply line endings (internal text is always LF)
-        if (normalizedText) {
-          *normalizedText = content;
+        // Map virtual paragraphs before changing the source offsets of any tags.
+        QString diskText = content;
+        if (isMarkdownPath(path)) {
+          diskText = mapEmptyParagraphs(content, session.document().root(), true);
+          const bool sameText = diskText == content;
+          diskText = githubScripts(diskText, session.parseOptions());
+          content = sameText ? diskText : githubScripts(content, session.parseOptions());
         }
-
-        // Keep virtual paragraphs in the live buffer so saving cannot
-        // move the caret, alter undo history or expose a literal entity.
-        QString diskText = isMarkdownPath(path) ? mapEmptyParagraphs(content, session.document().root(), true) : content;
-        // Keep the original AST offsets valid until blank paragraphs have been mapped.
         if (assets && assets->active()) {
+          const bool sameText = diskText == content;
           diskText = assets->rewrite(diskText);
-          if (normalizedText)
-            *normalizedText = assets->rewrite(content);
+          content = sameText ? diskText : assets->rewrite(content);
         }
+        if (normalizedText)
+          *normalizedText = content;
         if (format.lineEnding == TextLineEnding::Crlf) {
           diskText.replace(QLatin1Char('\n'), QStringLiteral("\r\n"));
         } else if (format.lineEnding == TextLineEnding::Cr) {

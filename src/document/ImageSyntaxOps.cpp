@@ -312,64 +312,68 @@ QString markdownImage(const QString& alt, const QString& href, const QString& ti
   return QStringLiteral("![%1](%2%3)").arg(link_syntax::escapedLabel(alt), link_syntax::destination(href), suffix);
 }
 
-int zoomPercent(const QString& source) {
-  // Markdown images cannot encode zoom; avoid parsing them again while rendering.
-  if (source.trimmed().startsWith(QStringLiteral("!["))) {
-    return 100;
+namespace {
+// Consume quoted attributes as a unit so text like 'width="20"' in an alt
+// label cannot be mistaken for sizing information.
+QRegularExpressionMatch dimension(const QString& tag, const QString& name) {
+  static const QRegularExpression attr(
+      QStringLiteral(R"re(\s+([\w:-]+)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+)))re"));
+  auto matches = attr.globalMatch(tag);
+  while (matches.hasNext()) {
+    const auto m = matches.next();
+    if (m.captured(1).compare(name, Qt::CaseInsensitive) == 0)
+      return m;
   }
-  const Image img = parse(source);
-  if (img.syntax == Syntax::None) {
-    return 100;
-  }
-  // Zoom only lives in the HTML <img> style attribute; markdown images have no zoom.
-  if (img.syntax == Syntax::Markdown) {
-    return 100;
-  }
-  const QString style = extractAttr(source.trimmed(), QStringLiteral("style"));
-  if (style.isEmpty()) {
-    return 100;
+  return {};
+}
+}
+
+qreal zoomFactor(const QString& source, qreal naturalWidth, qreal containerWidth) {
+  if (!source.trimmed().startsWith("<img", Qt::CaseInsensitive))
+    return 1;
+  const auto width = dimension(source, "width");
+  if (width.hasMatch()) {
+    const auto value = width.captured(width.lastCapturedIndex()).trimmed();
+    if (value.endsWith('%') && value.chopped(1).toDouble() > 0)
+      return value.chopped(1).toDouble() / 100.0 *
+             (containerWidth > 0 && naturalWidth > 0 ? containerWidth / naturalWidth : 1.0);
+    if (naturalWidth > 0 && value.toDouble() > 0)
+      return value.toDouble() / naturalWidth;
   }
   static const QRegularExpression zoomRE(QStringLiteral(R"re(zoom\s*:\s*(\d+(?:\.\d+)?)\s*%)re"),
                                          QRegularExpression::CaseInsensitiveOption);
-  const auto m = zoomRE.match(style);
-  if (!m.hasMatch()) {
-    return 100;
-  }
-  const double value = m.captured(1).toDouble();
-  return value <= 0.0 ? 100 : qRound(value);
+  const auto percent = zoomRE.match(extractAttr(source, "style")).captured(1).toDouble();
+  return percent > 0 ? percent / 100.0 : 1;
 }
 
-qreal zoomFactor(const QString& source) {
-  return static_cast<qreal>(zoomPercent(source)) / 100.0;
+int zoomPercent(const QString& source, qreal naturalWidth) {
+  return qRound(100 * zoomFactor(source, naturalWidth));
 }
 
-QString setZoom(const QString& source, int percent) {
-  const Image img = parse(source);
-  if (img.syntax == Syntax::None) {
+QString setZoom(const QString& source, int percent, qreal naturalWidth) {
+  const auto img = parse(source);
+  if (img.syntax == Syntax::None || (img.syntax == Syntax::Markdown && percent == 100))
     return source;
+  QString tag = img.syntax == Syntax::Markdown ? toHtml(source) : source.trimmed();
+  const auto style = parseDecls(extractAttr(tag, "style"));
+  const auto remaining = withoutZoom(style);
+  if (remaining.size() != style.size())
+    tag = setStyleAttr(tag, assembleStyle(remaining));
+  for (const auto& name : {QStringLiteral("width"), QStringLiteral("height")}) {
+    const auto match = dimension(tag, name);
+    if (match.hasMatch())
+      tag.remove(match.capturedStart(), match.capturedLength());
   }
   const int clamped = qBound(1, percent, 1000);
-
-  if (clamped == 100) {
-    if (img.syntax == Syntax::Markdown) {
-      return source;
-    }
-    const QString tag = source.trimmed();
-    const QString style = extractAttr(tag, QStringLiteral("style"));
-    if (style.isEmpty()) {
-      return source; // nothing to remove
-    }
-    const QString remaining = assembleStyle(withoutZoom(parseDecls(style)));
-    return setStyleAttr(tag, remaining);
-  }
-
-  // Non-100 zoom: operate on an <img> form.
-  QString tag = img.syntax == Syntax::Markdown ? toHtml(source) : source.trimmed();
-  const QString style = extractAttr(tag, QStringLiteral("style"));
-  QStringList decls = parseDecls(style);
-  decls = withoutZoom(decls);
-  decls.append(QStringLiteral("zoom: %1%").arg(clamped));
-  return setStyleAttr(tag, assembleStyle(decls));
+  if (clamped == 100)
+    return tag;
+  const auto width = naturalWidth > 0 ? QString::number(qMax(1, qRound(naturalWidth * clamped / 100.0)))
+                                      : QString::number(clamped) + '%';
+  const auto close = tag.lastIndexOf('>');
+  if (close < 1)
+    return source;
+  tag.insert(close - (tag.at(close - 1) == '/'), QStringLiteral(" width=\"%1\"").arg(width));
+  return tag;
 }
 
 QString toMarkdown(const QString& source) {
@@ -385,7 +389,8 @@ QString toHtml(const QString& source) {
   if (img.syntax != Syntax::Markdown) {
     return source;
   }
-  return QStringLiteral("<img src=\"%1\" alt=\"%2\">").arg(img.src.toHtmlEscaped(), img.alt.toHtmlEscaped());
+  const auto title = img.title.isEmpty() ? QString() : QStringLiteral(" title=\"%1\"").arg(img.title.toHtmlEscaped());
+  return QStringLiteral("<img src=\"%1\" alt=\"%2\"%3>").arg(img.src.toHtmlEscaped(), img.alt.toHtmlEscaped(), title);
 }
 
 ImgTagLocation findImgTag(QStringView source) {

@@ -27,7 +27,7 @@ struct MarkdownHtmlOptions {
 // applies, and replicates cmark's safe-URL omission (drops `javascript:`/`vbscript:`/`data:`).
 class MarkdownHtmlSerializer {
 public:
-  // One-shot: reads QSettings (markdown/highlight, markdown/subscript, markdown/superscript,
+  // One-shot: reads QSettings (markdown/subscript, markdown/superscript,
   // markdown/renderEmoji, markdown/breakOnSingleNewline), parses `markdown` through CmarkGfmParser
   // (which runs splitDelimInlines + annotateAlertKinds + all post-parse passes), then serializes.
   // Used by SelectionSerializer::renderMarkdownToHtml (the single export chokepoint).

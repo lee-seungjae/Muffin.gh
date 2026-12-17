@@ -208,6 +208,12 @@ void RenderEditorBackend::toggleInlineMath() {
 void RenderEditorBackend::toggleUnderline() {
   controller_.stylizeController().toggleUnderline();
 }
+void RenderEditorBackend::toggleSubscript() {
+  controller_.stylizeController().toggleSubscript();
+}
+void RenderEditorBackend::toggleSuperscript() {
+  controller_.stylizeController().toggleSuperscript();
+}
 
 void RenderEditorBackend::insertLink() {
   controller_.stylizeController().insertLink();

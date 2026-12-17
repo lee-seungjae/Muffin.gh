@@ -1916,10 +1916,11 @@ void InlineLayout::buildImageAtoms(const QVector<InlineNode>& inlines, const Ren
       continue;
     }
 
-    // Apply the image's own zoom (style="zoom:N%") — read straight from the source
+    // Apply HTML width or legacy zoom — read straight from the source
     // snippet the span covers. Markdown images have no zoom (factor 1.0).
     const QString imgSource = projection_.sourceText().mid(span.sourceStart, span.sourceEnd - span.sourceStart);
-    const qreal zoom = image_syntax::zoomFactor(imgSource);
+    const qreal zoom = image_syntax::zoomFactor(imgSource, image.deviceIndependentSize().width(),
+                                                 width * 100.0 / theme.zoomPercent());
 
     const auto imageBox = [&] {
       const auto snapshot = spanStyles_.value(span.displayStart);

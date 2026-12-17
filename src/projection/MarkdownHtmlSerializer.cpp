@@ -601,7 +601,7 @@ struct Serializer {
 QString MarkdownHtmlSerializer::serializeSource(QStringView markdown) {
   ParseOptions options; // defaults: all GFM extensions + front matter + alertBox ON
   QSettings s;
-  options.enableHighlight = s.value(QStringLiteral("markdown/highlight"), false).toBool();
+  options.enableHighlight = false;
   options.enableSubscript = s.value(QStringLiteral("markdown/subscript"), false).toBool();
   options.enableSuperscript = s.value(QStringLiteral("markdown/superscript"), false).toBool();
   // autoLink / math / alertBox / table / tasklist / strikethrough stay default-true: export emits

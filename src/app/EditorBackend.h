@@ -65,6 +65,8 @@ public:
   virtual void toggleStrikethrough() = 0;
   virtual void toggleInlineMath() = 0;
   virtual void toggleUnderline() = 0;
+  virtual void toggleSubscript() = 0;
+  virtual void toggleSuperscript() = 0;
   virtual void insertLink() = 0;
   virtual void insertImage() = 0;
   virtual void clearFormatting() = 0;

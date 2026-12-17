@@ -52,6 +52,18 @@ bool StylizeController::toggleInlineMath() {
 // ============================================================================
 
 bool StylizeController::toggleUnderline() {
+  return toggleHtmlStyle({"<u>", "</u>", "Underline"});
+}
+
+bool StylizeController::toggleSubscript() {
+  return toggleHtmlStyle({"<sub>", "</sub>", "Subscript"});
+}
+
+bool StylizeController::toggleSuperscript() {
+  return toggleHtmlStyle({"<sup>", "</sup>", "Superscript"});
+}
+
+bool StylizeController::toggleHtmlStyle(const HtmlStyle& style) {
   if (!ctx_.hasSession() || !ctx_.hasCursor()) {
     return false;
   }
@@ -60,7 +72,7 @@ bool StylizeController::toggleUnderline() {
   if (!sel.anchor.isValid() || !sel.focus.isValid()) {
     return false;
   }
-  // Cross-block underline not supported
+  // HTML styles are scoped to a single block
   if (!sel.isSingleBlock()) {
     return false;
   }
@@ -72,14 +84,14 @@ bool StylizeController::toggleUnderline() {
     if (!resolver.current(context)) {
       return false;
     }
-    return toggleUnderlineCollapsed(context);
+    return toggleHtmlCollapsed(style, context);
   }
 
   qsizetype localStart = -1, localEnd = -1;
   if (!resolver.selectionContext(context, localStart, localEnd)) {
     return false;
   }
-  return toggleUnderlineRange(context, localStart, localEnd);
+  return toggleHtmlRange(style, context, localStart, localEnd);
 }
 
 bool StylizeController::clearFormatting() {
@@ -107,11 +119,11 @@ bool StylizeController::clearFormatting() {
   // Collect every delimiter-syntax span to strip: for each styling node the source
   // region lying outside its content range IS the marker syntax (`**`, `__`,
   // `~~`, backticks, `[`, `](url)`). Content — math, images, label text — stays put.
-  // Underline uses raw HTML (<u></u>), collected separately from the text.
+  // Collect paired inline HTML styles separately.
   QVector<MarkerSpan> spans;
   collectClearFormattingSpans(context.editableNode->inlines(), contentOffset, spans);
-  const QVector<MarkerSpan> underline = collectHtmlUnderlineMarkers(contentText, 0, contentText.size());
-  spans.append(underline);
+  for (const auto& tag : {QStringLiteral("u"), QStringLiteral("sub"), QStringLiteral("sup")})
+    spans.append(htmlMarkers({"<" + tag + ">", "</" + tag + ">", {}}, contentText, 0, contentText.size()));
 
   if (spans.isEmpty()) {
     return false; // nothing to clear
@@ -158,7 +170,7 @@ bool StylizeController::clearFormatting() {
                              LocalEditNodeHint{context.editableNode->id(), contentBase, context.editableNode->type()}});
 }
 
-bool StylizeController::toggleUnderlineCollapsed(const BlockEditContext& context) {
+bool StylizeController::toggleHtmlCollapsed(const HtmlStyle& style, const BlockEditContext& context) {
   if (!context.editableNode) {
     return false;
   }
@@ -175,15 +187,16 @@ bool StylizeController::toggleUnderlineCollapsed(const BlockEditContext& context
   // (OpenMarker + Text + CloseMarker), and htmlFormatData is only populated
   // for the inactive (rendered) state.
   {
-    const qsizetype openPos = contentText.lastIndexOf(QLatin1String("<u>"), localOffset);
+    const qsizetype openPos = contentText.lastIndexOf(style.open, localOffset);
     qsizetype closePos = -1;
     if (openPos >= 0) {
-      closePos = contentText.indexOf(QLatin1String("</u>"), openPos + 3);
+      closePos = contentText.indexOf(style.close, openPos + style.open.size());
     }
-    if (openPos >= 0 && closePos >= 0 && closePos > openPos && localOffset >= openPos + 3 && localOffset <= closePos) {
+    if (openPos >= 0 && closePos >= 0 && closePos > openPos && localOffset >= openPos + style.open.size() &&
+        localOffset <= closePos) {
       // Cursor is inside <u>...</u> → REMOVE tags
-      constexpr qsizetype openLen = 3;  // "<u>"
-      constexpr qsizetype closeLen = 4; // "</u>"
+      const qsizetype openLen = style.open.size();
+      const qsizetype closeLen = style.close.size();
 
       contentText.remove(closePos, closeLen);
       contentText.remove(openPos, openLen);
@@ -202,7 +215,7 @@ bool StylizeController::toggleUnderlineCollapsed(const BlockEditContext& context
       cursor = qBound<qsizetype>(0, cursor, contentText.size());
 
       const qsizetype nextSourceOffset = contentBase + cursor;
-      return applyStyleDelta(EditTransaction::Kind::InsertText, QStringLiteral("Underline"), contentBase,
+      return applyStyleDelta(EditTransaction::Kind::InsertText, style.label, contentBase,
                              context.contentRange.byteEnd - contentBase, std::move(contentText), nextSourceOffset,
                              nextSourceOffset,
                              QVector<LocalEditNodeHint>{LocalEditNodeHint{context.editableNode->id(), contentBase,
@@ -213,11 +226,11 @@ bool StylizeController::toggleUnderlineCollapsed(const BlockEditContext& context
   // ── ADD: find word, wrap with <u>/</u>, or insert skeleton ──
   qsizetype wordSourceStart = -1, wordSourceEnd = -1;
   if (findWordRange(context, wordSourceStart, wordSourceEnd)) {
-    contentText.insert(wordSourceEnd, QStringLiteral("</u>"));
-    contentText.insert(wordSourceStart, QStringLiteral("<u>"));
-    const qsizetype adjStart = wordSourceStart + 3;
-    const qsizetype adjEnd = wordSourceEnd + 3;
-    return applyStyleDelta(EditTransaction::Kind::InsertText, QStringLiteral("Underline"), contentBase,
+    contentText.insert(wordSourceEnd, style.close);
+    contentText.insert(wordSourceStart, style.open);
+    const qsizetype adjStart = wordSourceStart + style.open.size();
+    const qsizetype adjEnd = wordSourceEnd + style.open.size();
+    return applyStyleDelta(EditTransaction::Kind::InsertText, style.label, contentBase,
                            context.contentRange.byteEnd - contentBase, std::move(contentText), contentBase + adjStart,
                            contentBase + adjEnd,
                            QVector<LocalEditNodeHint>{LocalEditNodeHint{context.editableNode->id(), contentBase,
@@ -225,16 +238,16 @@ bool StylizeController::toggleUnderlineCollapsed(const BlockEditContext& context
   }
 
   // No word found → insert empty <u></u> skeleton
-  contentText.insert(localOffset, QStringLiteral("<u></u>"));
-  const qsizetype nextSourceOffset = contentBase + localOffset + 3;
-  return applyStyleDelta(EditTransaction::Kind::InsertText, QStringLiteral("Underline"), contentBase,
+  contentText.insert(localOffset, style.open + style.close);
+  const qsizetype nextSourceOffset = contentBase + localOffset + style.open.size();
+  return applyStyleDelta(EditTransaction::Kind::InsertText, style.label, contentBase,
                          context.contentRange.byteEnd - contentBase, std::move(contentText), nextSourceOffset,
                          nextSourceOffset,
                          QVector<LocalEditNodeHint>{
                              LocalEditNodeHint{context.editableNode->id(), contentBase, context.editableNode->type()}});
 }
 
-bool StylizeController::toggleUnderlineRange(const BlockEditContext& context, qsizetype localSelStart,
+bool StylizeController::toggleHtmlRange(const HtmlStyle& style, const BlockEditContext& context, qsizetype localSelStart,
                                              qsizetype localSelEnd) {
   if (!context.editableNode) {
     return false;
@@ -242,21 +255,21 @@ bool StylizeController::toggleUnderlineRange(const BlockEditContext& context, qs
 
   const qsizetype contentBase = context.contentRange.byteStart;
 
-  // 1. Detect underline state via source text
-  const bool allUnderlined = hasUnderlineInRange(context.contentText, localSelStart, localSelEnd);
+  // 1. Detect the style in the source
+  const bool hasStyle = hasHtmlStyle(style, context.contentText, localSelStart, localSelEnd);
 
-  // 2. Collect <u>/</u> marker positions
-  QVector<MarkerSpan> markers = collectHtmlUnderlineMarkers(context.contentText, localSelStart, localSelEnd);
+  // 2. Collect the matching marker positions
+  QVector<MarkerSpan> markers = htmlMarkers(style, context.contentText, localSelStart, localSelEnd);
 
   // 3. Build toggled content (reuse the generic builder)
-  ToggledContent result = buildToggledContent(context.contentText, markers, localSelStart, localSelEnd, allUnderlined,
-                                              QStringLiteral("<u>"), QStringLiteral("</u>"));
+  ToggledContent result = buildToggledContent(context.contentText, markers, localSelStart, localSelEnd, hasStyle,
+                                              style.open, style.close);
 
   // 4. Apply
   const qsizetype nextAnchorSource = contentBase + result.adjustedSelStart;
   const qsizetype nextFocusSource = contentBase + result.adjustedSelEnd;
 
-  return applyStyleDelta(EditTransaction::Kind::InsertText, QStringLiteral("Underline"), contentBase,
+  return applyStyleDelta(EditTransaction::Kind::InsertText, style.label, contentBase,
                          context.contentRange.byteEnd - contentBase, std::move(result.text), nextAnchorSource,
                          nextFocusSource,
                          QVector<LocalEditNodeHint>{
@@ -264,32 +277,32 @@ bool StylizeController::toggleUnderlineRange(const BlockEditContext& context, qs
 }
 
 // ============================================================================
-// Underline detection helpers
+// HTML style detection helpers
 // ============================================================================
 
-bool StylizeController::hasUnderlineInRange(const QString& contentText, qsizetype localSourceStart,
+bool StylizeController::hasHtmlStyle(const HtmlStyle& style, const QString& contentText, qsizetype localSourceStart,
                                             qsizetype localSourceEnd) const {
-  // Detect underline from source text: check if [localSourceStart, localSourceEnd)
-  // is fully within a <u>/</u> pair.  We cannot use projection htmlFormatData()
+  // Detect the style from source text: check if [localSourceStart, localSourceEnd)
+  // is fully within a tag pair.  We cannot use projection htmlFormatData()
   // because when the cursor/selection is on the <u> group, the projection renders
   // it as "active" (OpenMarker + Text + CloseMarker) and htmlFormatData is empty.
-  const qsizetype openPos = contentText.lastIndexOf(QLatin1String("<u>"), localSourceStart);
+  const qsizetype openPos = contentText.lastIndexOf(style.open, localSourceStart);
   if (openPos >= 0) {
-    const qsizetype closePos = contentText.indexOf(QLatin1String("</u>"), openPos + 3);
-    if (closePos >= 0 && openPos + 3 <= localSourceStart && closePos >= localSourceEnd) {
+    const qsizetype closePos = contentText.indexOf(style.close, openPos + style.open.size());
+    if (closePos >= 0 && openPos + style.open.size() <= localSourceStart && closePos >= localSourceEnd) {
       return true;
     }
   }
   return false;
 }
 
-QVector<StylizeController::MarkerSpan> StylizeController::collectHtmlUnderlineMarkers(const QString& contentText,
+QVector<StylizeController::MarkerSpan> StylizeController::htmlMarkers(const HtmlStyle& style, const QString& contentText,
                                                                                       qsizetype localSelStart,
                                                                                       qsizetype localSelEnd) const {
   QVector<MarkerSpan> markers;
 
-  const QLatin1String openTag("<u>");
-  const QLatin1String closeTag("</u>");
+  const auto& openTag = style.open;
+  const auto& closeTag = style.close;
 
   qsizetype pos = 0;
   while (pos < contentText.size()) {
@@ -302,7 +315,7 @@ QVector<StylizeController::MarkerSpan> StylizeController::collectHtmlUnderlineMa
       break;
     }
 
-    // Does this <u>...</u> pair's content overlap with the selection?
+    // Does this tag pair's content overlap with the selection?
     const qsizetype tagContentStart = openIdx + openTag.size();
     const qsizetype tagContentEnd = closeIdx;
 

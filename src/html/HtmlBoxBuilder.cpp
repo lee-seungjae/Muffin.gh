@@ -146,9 +146,10 @@ std::unique_ptr<HtmlBox> HtmlBoxBuilder::buildNode(void* nodePtr) {
       val = lxb_dom_element_get_attribute(element, reinterpret_cast<const lxb_char_t*>("width"), 5, &len);
       if (val && len > 0) {
         qreal width = 0;
-        if (parseCssLength(QString::fromUtf8(reinterpret_cast<const char*>(val), static_cast<int>(len)),
-                           styleFontReference(box->style()), width) &&
-            width >= 0) {
+        const auto attr = QString::fromUtf8(reinterpret_cast<const char*>(val), static_cast<int>(len)).trimmed();
+        if (attr.endsWith('%') && attr.chopped(1).toDouble() > 0) {
+          box->style().widthLength = {CssLengthStatus::Valid, 0, attr.chopped(1).toDouble() / 100.0, true};
+        } else if (parseCssLength(attr, styleFontReference(box->style()), width) && width >= 0) {
           box->style().width = width;
         }
       }

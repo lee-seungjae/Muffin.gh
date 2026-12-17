@@ -93,56 +93,60 @@ void requireEq(const QString& actual, const QString& expected, const QString& me
 }
 
 void testSetZoomMarkdownPromotesToImg() {
-  // A markdown image forced to a non-100 zoom is promoted to <img> with a zoom style.
-  requireEq(image_syntax::setZoom(QStringLiteral("![a](x)"), 25),
-            QStringLiteral("<img src=\"x\" alt=\"a\" style=\"zoom: 25%;\">"),
+  // A markdown image forced to a non-100 zoom is promoted to <img> with a pixel width.
+  requireEq(image_syntax::setZoom(QStringLiteral("![a](x)"), 25, 800),
+            QStringLiteral("<img src=\"x\" alt=\"a\" width=\"200\">"),
             QStringLiteral("markdown + 25% -> <img> with zoom"));
 }
 
 void testSetZoomReplacesExistingZoom() {
-  requireEq(image_syntax::setZoom(QStringLiteral("<img src=\"x\" alt=\"a\" style=\"zoom: 25%;\">"), 50),
-            QStringLiteral("<img src=\"x\" alt=\"a\" style=\"zoom: 50%;\">"), QStringLiteral("img zoom 25 -> 50"));
+  requireEq(image_syntax::setZoom(QStringLiteral("<img src=\"x\" alt=\"a\" style=\"zoom: 25%;\">"), 50, 800),
+            QStringLiteral("<img src=\"x\" alt=\"a\" width=\"400\">"), QStringLiteral("img zoom 25 -> 50"));
 }
 
 void testSetZoomHundredRemovesZoom() {
-  requireEq(image_syntax::setZoom(QStringLiteral("<img src=\"x\" alt=\"a\" style=\"zoom: 25%;\">"), 100),
+  requireEq(image_syntax::setZoom(QStringLiteral("<img src=\"x\" alt=\"a\" style=\"zoom: 25%;\">"), 100, 800),
             QStringLiteral("<img src=\"x\" alt=\"a\">"),
             QStringLiteral("img zoom 25 -> 100 removes the style attribute entirely"));
   // No-op when there is no zoom to remove.
-  requireEq(image_syntax::setZoom(QStringLiteral("<img src=\"x\" alt=\"a\">"), 100),
+  requireEq(image_syntax::setZoom(QStringLiteral("<img src=\"x\" alt=\"a\">"), 100, 800),
             QStringLiteral("<img src=\"x\" alt=\"a\">"), QStringLiteral("img without zoom @ 100 is unchanged"));
   // Markdown @ 100 is unchanged.
-  requireEq(image_syntax::setZoom(QStringLiteral("![a](x)"), 100), QStringLiteral("![a](x)"),
+  requireEq(image_syntax::setZoom(QStringLiteral("![a](x)"), 100, 800), QStringLiteral("![a](x)"),
             QStringLiteral("markdown @ 100 is unchanged"));
 }
 
 void testSetZoomPreservesOtherDeclarations() {
-  requireEq(image_syntax::setZoom(QStringLiteral("<img src=\"x\" alt=\"a\" style=\"color: red; zoom: 25%;\">"), 100),
+  requireEq(image_syntax::setZoom(QStringLiteral("<img src=\"x\" alt=\"a\" style=\"color: red; zoom: 25%;\">"), 100, 800),
             QStringLiteral("<img src=\"x\" alt=\"a\" style=\"color: red;\">"),
             QStringLiteral("removing zoom keeps other declarations"));
-  requireEq(image_syntax::setZoom(QStringLiteral("<img src=\"x\" alt=\"a\" style=\"color: red; zoom: 25%;\">"), 50),
-            QStringLiteral("<img src=\"x\" alt=\"a\" style=\"color: red; zoom: 50%;\">"),
+  requireEq(image_syntax::setZoom(QStringLiteral("<img src=\"x\" alt=\"a\" style=\"color: red; zoom: 25%;\">"), 50, 800),
+            QStringLiteral("<img src=\"x\" alt=\"a\" style=\"color: red;\" width=\"400\">"),
             QStringLiteral("replacing zoom keeps other declarations"));
 }
 
 void testSetZoomPreservesOtherAttributes() {
-  requireEq(image_syntax::setZoom(QStringLiteral("<img src=\"x\" alt=\"a\" class=\"c\">"), 50),
-            QStringLiteral("<img src=\"x\" alt=\"a\" class=\"c\" style=\"zoom: 50%;\">"),
-            QStringLiteral("non-style attributes preserved, style appended"));
+  requireEq(image_syntax::setZoom(QStringLiteral("<img src=\"x\" alt=\"a\" class=\"c\">"), 50, 800),
+            QStringLiteral("<img src=\"x\" alt=\"a\" class=\"c\" width=\"400\">"),
+            QStringLiteral("non-style attributes preserved, width appended"));
 }
 
 void testSetZoomCustomAndClamp() {
-  requireEq(image_syntax::setZoom(QStringLiteral("<img src=\"x\" alt=\"a\">"), 200),
-            QStringLiteral("<img src=\"x\" alt=\"a\" style=\"zoom: 200%;\">"), QStringLiteral("custom 200% adds zoom"));
-  requireEq(image_syntax::setZoom(QStringLiteral("![a](x)"), 0),
-            QStringLiteral("<img src=\"x\" alt=\"a\" style=\"zoom: 1%;\">"),
+  requireEq(image_syntax::setZoom(QStringLiteral("<img src=\"x\" alt=\"a\">"), 200, 800),
+            QStringLiteral("<img src=\"x\" alt=\"a\" width=\"1600\">"), QStringLiteral("custom 200% adds zoom"));
+  requireEq(image_syntax::setZoom(QStringLiteral("![a](x)"), 0, 800),
+            QStringLiteral("<img src=\"x\" alt=\"a\" width=\"8\">"),
             QStringLiteral("percent clamped to minimum 1"));
-  requireEq(image_syntax::setZoom(QStringLiteral("![a](x)"), 5000),
-            QStringLiteral("<img src=\"x\" alt=\"a\" style=\"zoom: 1000%;\">"),
+  requireEq(image_syntax::setZoom(QStringLiteral("![a](x)"), 5000, 800),
+            QStringLiteral("<img src=\"x\" alt=\"a\" width=\"8000\">"),
             QStringLiteral("percent clamped to maximum 1000"));
 }
 
 void testSetZoomIdempotent() {
+  const auto resized = image_syntax::setZoom("<img src='x' width='200' height='100'>", 50, 800);
+  requireEq(resized, "<img src='x' width=\"400\">", "Replace dimensions relative to original size");
+  require(image_syntax::zoomPercent(resized, 800) == 50, "Read pixel width for resize menu");
+  requireEq(image_syntax::setZoom(resized, 100, 800), "<img src='x'>", "Reset removes width");
   const QString once = image_syntax::setZoom(QStringLiteral("![a](x)"), 25);
   const QString twice = image_syntax::setZoom(once, 25);
   requireEq(twice, once, QStringLiteral("applying the same zoom twice is a no-op"));
@@ -170,8 +174,8 @@ void testToHtml() {
   requireEq(image_syntax::toHtml(QStringLiteral("![alt](x.png)")), QStringLiteral("<img src=\"x.png\" alt=\"alt\">"),
             QStringLiteral("markdown -> <img>"));
   requireEq(image_syntax::toHtml(QStringLiteral("![alt](x.png \"title\")")),
-            QStringLiteral("<img src=\"x.png\" alt=\"alt\">"),
-            QStringLiteral("markdown title is not carried into <img>"));
+            QStringLiteral("<img src=\"x.png\" alt=\"alt\" title=\"title\">"),
+            QStringLiteral("markdown title survives conversion to <img>"));
   requireEq(image_syntax::toHtml(QStringLiteral("<img src=\"x.png\" alt=\"alt\">")),
             QStringLiteral("<img src=\"x.png\" alt=\"alt\">"), QStringLiteral("html input unchanged by toHtml"));
 }

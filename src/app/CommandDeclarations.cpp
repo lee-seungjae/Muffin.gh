@@ -1,3 +1,4 @@
+#include <QCoreApplication>
 #include "app/CommandDeclarations.h"
 
 #include "app/MainWindow.h"
@@ -1338,6 +1339,24 @@ const std::vector<muffin::CommandDeclaration>& muffin::commandDeclarations() {
                return muffin::MainWindow::tr(
                    "Select text within a single paragraph or table cell, or place the caret in editable text.");
              }},
+        {.id = QStringLiteral("format.subscript"),
+         .category = CommandCategory::Format,
+         .requiresEditableDocument = true,
+         .text = QCoreApplication::translate("muffin::PrefsMarkdownPage", "Subscript"),
+         .handler = [](MainWindow& window) { window.tab_->backend->toggleSubscript(); },
+         .enabled = [](const MainWindow& w) {
+           return !w.tab_->session.isOpenInProgress() &&
+                  (w.tab_->backend->isSourceMode() || w.commandSingleInlineSelection());
+         }},
+        {.id = QStringLiteral("format.superscript"),
+         .category = CommandCategory::Format,
+         .requiresEditableDocument = true,
+         .text = QCoreApplication::translate("muffin::PrefsMarkdownPage", "Superscript"),
+         .handler = [](MainWindow& window) { window.tab_->backend->toggleSuperscript(); },
+         .enabled = [](const MainWindow& w) {
+           return !w.tab_->session.isOpenInProgress() &&
+                  (w.tab_->backend->isSourceMode() || w.commandSingleInlineSelection());
+         }},
         {.id = QStringLiteral("format.code"),
          .category = CommandCategory::Format,
          .requiresEditableDocument = true,
@@ -2495,6 +2514,8 @@ const std::vector<muffin::MenuSpec>& muffin::mainMenuSpec() {
                  {.kind = MenuItem::Kind::Action, .commandId = QStringLiteral("format.bold")},
                  {.kind = MenuItem::Kind::Action, .commandId = QStringLiteral("format.italic")},
                  {.kind = MenuItem::Kind::Action, .commandId = QStringLiteral("format.underline")},
+                 {.kind = MenuItem::Kind::Action, .commandId = QStringLiteral("format.subscript")},
+                 {.kind = MenuItem::Kind::Action, .commandId = QStringLiteral("format.superscript")},
                  {.kind = MenuItem::Kind::Action, .commandId = QStringLiteral("format.code")},
                  {.kind = MenuItem::Kind::Separator},
                  {.kind = MenuItem::Kind::Action, .commandId = QStringLiteral("format.inline_math")},

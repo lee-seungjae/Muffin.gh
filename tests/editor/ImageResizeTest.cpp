@@ -128,17 +128,17 @@ void testInlineHtmlImageDetected() {
           QStringLiteral("inline <img> zoom:50% reads as 50"));
 }
 
-void testResizeMarkdownImageWritesZoomStyle() {
+void testResizeMarkdownImageWritesWidth() {
   ImageHarness h(QStringLiteral("![a](x.png)\n"));
   h.cursorOn(h.firstParagraph(), 0);
 
-  const QString snippet = h.applyTransform([](const QString& s) { return image_syntax::setZoom(s, 25); });
-  require(snippet.contains(QStringLiteral("style=\"zoom: 25%;\"")),
-          QStringLiteral("resize produced a zoom style snippet"));
+  const QString snippet = h.applyTransform([](const QString& s) { return image_syntax::setZoom(s, 25, 800); });
+  require(snippet.contains(QStringLiteral("width=\"200\"")),
+          QStringLiteral("resize produced a width attribute"));
   const QString md = h.session.markdownText().toString();
   require(md.contains(QStringLiteral("<img src=\"x.png\" alt=\"a\"")),
           QStringLiteral("markdown image promoted to <img> in the document"));
-  require(md.contains(QStringLiteral("style=\"zoom: 25%;\"")), QStringLiteral("zoom style written into the document"));
+  require(md.contains(QStringLiteral("width=\"200\"")), QStringLiteral("pixel width written into the document"));
 }
 
 void testResizeHtmlImageUpdatesZoom() {
@@ -193,10 +193,10 @@ void testStandaloneHtmlBlockImageResize() {
   ImageHarness h(QStringLiteral("<img src=\"x.png\" alt=\"a\" style=\"zoom: 50%;\">\n"));
   h.cursorOn(blockAt(h.session, 0), 0);
 
-  const QString snippet = h.applyTransform([](const QString& s) { return image_syntax::setZoom(s, 25); });
-  require(snippet.contains(QStringLiteral("style=\"zoom: 25%;\"")),
+  const QString snippet = h.applyTransform([](const QString& s) { return image_syntax::setZoom(s, 25, 800); });
+  require(snippet.contains(QStringLiteral("width=\"200\"")),
           QStringLiteral("resizing a block image updated the zoom"));
-  require(h.session.markdownText().toString().contains(QStringLiteral("zoom: 25%;")),
+  require(h.session.markdownText().toString().contains(QStringLiteral("width=\"200\"")),
           QStringLiteral("resize written into the HTML block"));
   require(!h.session.markdownText().toString().contains(QStringLiteral("zoom: 50%")),
           QStringLiteral("old zoom replaced"));
@@ -236,7 +236,7 @@ int main(int argc, char** argv) {
   testCursorInUrlStillDetected();
   testNonFirstBlockImageDetectedAndResizable();
   testInlineHtmlImageDetected();
-  testResizeMarkdownImageWritesZoomStyle();
+  testResizeMarkdownImageWritesWidth();
   testResizeHtmlImageUpdatesZoom();
   testConvertMarkdownToHtml();
   testConvertHtmlToMarkdown();

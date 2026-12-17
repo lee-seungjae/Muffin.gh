@@ -205,6 +205,8 @@ void muffin::MainWindow::buildEditorContextMenu(const HitTestResult& hit, QPoint
   addCommand(QStringLiteral("format.code"));
   addCommand(QStringLiteral("format.strike"));
   addCommand(QStringLiteral("format.underline"));
+  addCommand(QStringLiteral("format.subscript"));
+  addCommand(QStringLiteral("format.superscript"));
   addCommand(QStringLiteral("format.inline_math"));
   addCommand(QStringLiteral("format.link"));
   addCommand(QStringLiteral("image.insert"));

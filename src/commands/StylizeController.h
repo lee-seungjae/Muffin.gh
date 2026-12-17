@@ -29,6 +29,8 @@ public:
   bool toggleStrikethrough();
   bool toggleInlineMath();
   bool toggleUnderline();
+  bool toggleSubscript();
+  bool toggleSuperscript();
   bool insertLink();
   bool insertImage();
 
@@ -86,12 +88,14 @@ private:
   // --- Word range helper (for collapsed cursor → word-wrap) ---
   bool findWordRange(const BlockEditContext& context, qsizetype& localSourceStart, qsizetype& localSourceEnd) const;
 
-  // --- Underline toggle (HTML <u> tags, separate from Markdown markers) ---
-  bool toggleUnderlineCollapsed(const BlockEditContext& context);
-  bool toggleUnderlineRange(const BlockEditContext& context, qsizetype localSelStart, qsizetype localSelEnd);
-  bool hasUnderlineInRange(const QString& contentText, qsizetype localSourceStart, qsizetype localSourceEnd) const;
-  QVector<MarkerSpan> collectHtmlUnderlineMarkers(const QString& contentText, qsizetype localSelStart,
-                                                  qsizetype localSelEnd) const;
+  struct HtmlStyle {
+    QString open, close, label;
+  };
+  bool toggleHtmlStyle(const HtmlStyle& style);
+  bool toggleHtmlCollapsed(const HtmlStyle& style, const BlockEditContext& context);
+  bool toggleHtmlRange(const HtmlStyle& style, const BlockEditContext& context, qsizetype start, qsizetype end);
+  bool hasHtmlStyle(const HtmlStyle& style, const QString& text, qsizetype start, qsizetype end) const;
+  QVector<MarkerSpan> htmlMarkers(const HtmlStyle& style, const QString& text, qsizetype start, qsizetype end) const;
 
   // --- Content builder ---
   struct ToggledContent {
