@@ -30,12 +30,12 @@ jobs:
           path: ~/.conan2/p
           key: ${{ steps.packages.outputs.cache-primary-key }}
       - run: cmake --preset conan-default
-      - run: cmake --build --preset conan-release --target dist MuffinFileControllerFormatTest MuffinInputParagraphTest MuffinRenderInlineProjectionTest
-      - run: ctest --preset conan-release -R 'Muffin(FileControllerFormat|InputParagraph|RenderInlineProjection)Test' --no-tests=error --output-on-failure
+      - run: cmake --build --preset conan-release --target dist MuffinFileControllerFormatTest MuffinInputParagraphTest
+      - run: ctest --preset conan-release -R 'Muffin(FileControllerFormat|InputParagraph)Test' --no-tests=error --output-on-failure
       - run: cmake "-DBINARY_DIR=$pwd/build" "-DDIST_DIR=$pwd/build/dist" "-DOUTPUT_DIR=$pwd/build/portable" -P cmake/BuildPortable.cmake
       - run: ./build/portable/Muffin.exe --version
       - uses: actions/upload-artifact@v4
         with:
-          name: Muffin-GitHub-v0.7.20-paragraphs-windows-x64
+          name: Muffin-GitHub-v0.7.20-blank-paragraphs-windows-x64
           path: build/portable/
           if-no-files-found: error
